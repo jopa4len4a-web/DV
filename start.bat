@@ -1,4 +1,4 @@
-@echo off
+@echo on
 chcp 65001 >nul
 title CharmFlow Bot
 setlocal enabledelayedexpansion
@@ -23,34 +23,56 @@ for /f "tokens=2" %%v in ('python --version 2^>^&1') do echo [OK] Python %%v
 :: ═══════════════════════════════════════════
 ::  2. OLLAMA
 :: ═══════════════════════════════════════════
-call :find_ollama
+set "OLLAMA_FOUND=0"
+where ollama >nul 2>&1 && set "OLLAMA_FOUND=1"
+
+if "!OLLAMA_FOUND!"=="0" (
+    set "OLLAMA_DIR="
+    if exist "%LOCALAPPDATA%\Programs\Ollama\ollama.exe" set "OLLAMA_DIR=%LOCALAPPDATA%\Programs\Ollama"
+    if exist "%USERPROFILE%\AppData\Local\Programs\Ollama\ollama.exe" set "OLLAMA_DIR=%USERPROFILE%\AppData\Local\Programs\Ollama"
+    if exist "C:\Users\Administrator\AppData\Local\Programs\Ollama\ollama.exe" set "OLLAMA_DIR=C:\Users\Administrator\AppData\Local\Programs\Ollama"
+    if exist "%ProgramFiles%\Ollama\ollama.exe" set "OLLAMA_DIR=%ProgramFiles%\Ollama"
+    if exist "C:\Ollama\ollama.exe" set "OLLAMA_DIR=C:\Ollama"
+
+    if defined OLLAMA_DIR (
+        echo [*] Ollama найдена: !OLLAMA_DIR!
+        set "PATH=!OLLAMA_DIR!;!PATH!"
+        set "OLLAMA_FOUND=1"
+    )
+)
+
 if "!OLLAMA_FOUND!"=="0" (
     echo.
     echo [!] Ollama не найдена, качаю установщик...
     powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-WebRequest 'https://ollama.com/download/OllamaSetup.exe' -OutFile '%TEMP%\OllamaSetup.exe' -UseBasicParsing"
 
     if not exist "%TEMP%\OllamaSetup.exe" (
-        echo [ОШИБКА] Не удалось скачать. Скачайте вручную: https://ollama.com/download
-        pause
+        echo [ОШИБКА] Не удалось скачать.
+        echo Скачайте вручную: https://ollama.com/download
+        echo.
+        echo Нажмите любую клавишу...
+        pause >nul
         exit /b 1
     )
 
     echo [*] Запускаю установщик Ollama...
-    echo     Установите Ollama, затем нажмите любую клавишу здесь.
+    echo     Установите, затем нажмите любую клавишу здесь.
     start "" "%TEMP%\OllamaSetup.exe"
-    pause
+    pause >nul
     del "%TEMP%\OllamaSetup.exe" >nul 2>&1
 
-    :: Обновляем PATH из реестра
+    :: Перечитываем PATH
     for /f "tokens=2*" %%a in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v Path 2^>nul') do set "SYSPATH=%%b"
     for /f "tokens=2*" %%a in ('reg query "HKCU\Environment" /v Path 2^>nul') do set "USRPATH=%%b"
     set "PATH=!SYSPATH!;!USRPATH!"
 
-    call :find_ollama
-    if "!OLLAMA_FOUND!"=="0" (
+    where ollama >nul 2>&1
+    if errorlevel 1 (
         echo [ОШИБКА] Ollama не найдена после установки.
-        echo     Перезапустите start.bat после установки.
-        pause
+        echo Перезапустите start.bat
+        echo.
+        echo Нажмите любую клавишу...
+        pause >nul
         exit /b 1
     )
     echo [OK] Ollama установлена
@@ -91,7 +113,9 @@ if not exist ".env" (
         copy .env.example .env >nul
     ) else (
         echo [ОШИБКА] Нет .env.example
-        pause
+        echo.
+        echo Нажмите любую клавишу...
+        pause >nul
         exit /b 1
     )
     set "NEED_SETUP=1"
@@ -181,29 +205,7 @@ echo.
 cd backend
 call venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
-pause
-exit /b 0
-
-:: ═══════════════════════════════════════════
-::  ФУНКЦИЯ: поиск Ollama
-:: ═══════════════════════════════════════════
-:find_ollama
-set "OLLAMA_FOUND=0"
-where ollama >nul 2>&1 && set "OLLAMA_FOUND=1" && goto :eof
-:: Перебираем все известные пути установки Ollama
-for %%D in (
-    "%LOCALAPPDATA%\Programs\Ollama"
-    "%LOCALAPPDATA%\Ollama"
-    "%USERPROFILE%\AppData\Local\Programs\Ollama"
-    "%USERPROFILE%\AppData\Local\Ollama"
-    "%ProgramFiles%\Ollama"
-    "C:\Users\Administrator\AppData\Local\Programs\Ollama"
-    "C:\Ollama"
-) do (
-    if exist "%%~D\ollama.exe" (
-        set "PATH=%%~D;!PATH!"
-        set "OLLAMA_FOUND=1"
-        goto :eof
-    )
-)
-goto :eof
+echo.
+echo Бот остановлен.
+echo Нажмите любую клавишу...
+pause >nul
