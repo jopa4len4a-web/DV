@@ -420,13 +420,14 @@ function mAddAcc(){
 }
 
 let _lid='';
+function _emsg(e){try{const j=JSON.parse(e.message);return j.detail?.message||j.detail||e.message}catch(_){return e.message}}
 async function doLs(){try{const r=await P('/accounts/login/start',{label:Q('i-al').value,phone:Q('i-ap').value});
-  _lid=r.login_id;Q('ls2').style.display='block';ts('Код отправлен')}catch(e){if(e.message!=='auth')ts('Ошибка')}}
+  _lid=r.login_id;Q('ls2').style.display='block';ts('Код отправлен')}catch(e){if(e.message!=='auth')ts(_emsg(e))}}
 async function doLv(){try{const r=await P('/accounts/login/verify',{login_id:_lid,code:Q('i-ac').value});
   if(r.needs_password){Q('ls3').style.display='block';ts('Нужен 2FA')}
-  else{cm();ts('Добавлен');lAcc();lDash()}}catch(e){if(e.message!=='auth')ts('Ошибка')}}
+  else{cm();ts('Добавлен');lAcc();lDash()}}catch(e){if(e.message!=='auth')ts(_emsg(e))}}
 async function doLp(){try{await P('/accounts/login/password',{login_id:_lid,password:Q('i-aw').value});
-  cm();ts('Добавлен');lAcc();lDash()}catch(e){if(e.message!=='auth')ts('Ошибка')}}
+  cm();ts('Добавлен');lAcc();lDash()}catch(e){if(e.message!=='auth')ts(_emsg(e))}}
 
 async function mAcc(id){
   try{
