@@ -50,7 +50,7 @@ def resolve_session_dir(session_path: str) -> Path:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(str(_BACKEND_DIR / ".env"), str(ROOT / ".env")),
+        env_file=str(_BACKEND_DIR / ".env") if (_BACKEND_DIR / ".env").exists() else str(ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
