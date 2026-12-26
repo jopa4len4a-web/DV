@@ -83,6 +83,7 @@ class Campaign(Base):
     name: Mapped[str] = mapped_column(String(120))
     offer_text: Mapped[str] = mapped_column(Text, default="")
     offer_link: Mapped[str] = mapped_column(String(512), default="")
+    initial_message: Mapped[str] = mapped_column(Text, default="")
     warmup_script: Mapped[list] = mapped_column(JSON, default=list)
     use_ai: Mapped[bool] = mapped_column(Boolean, default=True)
     ai_system_prompt: Mapped[str] = mapped_column(Text, default="")

@@ -265,12 +265,17 @@ class AutomationWorker:
 
         if result.mutual and result.contact_username:
             account.mutual_today += 1
-            await lead_handler.get_or_create_lead(
+            lead = await lead_handler.get_or_create_lead(
                 account.id,
                 0,
                 result.contact_username,
                 display_name=result.contact_username,
             )
+            # Отправляем первое сообщение если настроено в кампании
+            try:
+                await lead_handler.send_initial_message(client, account.id, lead)
+            except Exception as e:
+                logger.warning("Initial message to %s failed: %s", result.contact_username, e)
 
         reason_log = (
             f"{filt_reason}|{decide_reason}"

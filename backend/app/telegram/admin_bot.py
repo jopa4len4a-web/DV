@@ -10,8 +10,10 @@ from telegram.error import BadRequest
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
 from app.config import get_settings
+from telegram.ext import ConversationHandler, MessageHandler, filters
+
 from app.database import SessionLocal
-from app.db.models import ActivityLog, Lead, LeadMessage, TgAccount
+from app.db.models import ActivityLog, Campaign, Lead, LeadMessage, TgAccount
 from app.services.runtime_settings import (
     PRESETS,
     anti_shadow_dict,
@@ -19,6 +21,17 @@ from app.services.runtime_settings import (
     persist_anti_shadow,
 )
 from app.services.worker import worker
+
+# ConversationHandler states for editing campaign fields
+(
+    EDIT_SYSTEM_PROMPT,
+    EDIT_OFFER_TEXT,
+    EDIT_OFFER_LINK,
+    EDIT_INITIAL_MSG,
+) = range(4)
+
+# Temporary storage for which campaign is being edited
+_editing: dict[int, int] = {}  # user_id -> campaign_id
 
 logger = logging.getLogger(__name__)
 _app: Application | None = None
@@ -54,10 +67,13 @@ def _home_kb() -> InlineKeyboardMarkup:
                 InlineKeyboardButton("💞 Лиды", callback_data="leads:0"),
             ],
             [
+                InlineKeyboardButton("🎯 Кампании", callback_data="campaigns"),
                 InlineKeyboardButton("🛡 Анти-бан", callback_data="shadow"),
-                InlineKeyboardButton("📋 Журнал", callback_data="logs"),
             ],
-            [InlineKeyboardButton("🌐 Веб-панель", url=get_settings().web_panel_url)],
+            [
+                InlineKeyboardButton("📋 Журнал", callback_data="logs"),
+                InlineKeyboardButton("🌐 Веб-панель", url=get_settings().web_panel_url),
+            ],
         ]
     )
 
@@ -334,6 +350,183 @@ async def _screen_logs() -> tuple[str, InlineKeyboardMarkup]:
     )
 
 
+async def _screen_campaigns() -> tuple[str, InlineKeyboardMarkup]:
+    async with SessionLocal() as db:
+        rows = (
+            (await db.execute(select(Campaign).order_by(Campaign.id.desc()).limit(10)))
+            .scalars()
+            .all()
+        )
+
+    if not rows:
+        return (
+            "<b>Кампании</b>\n\nКампаний пока нет.\n"
+            "Создайте кампанию в веб-панели или нажмите «Создать».",
+            _back_kb(
+                [InlineKeyboardButton("➕ Создать", callback_data="camp:new")]
+            ),
+        )
+
+    lines = []
+    buttons = []
+    for c in rows:
+        icon = "🟢" if c.is_active else "⚪️"
+        ai = "🤖" if c.use_ai else "📝"
+        lines.append(f"{icon} {ai} <b>{_esc(c.name)}</b>")
+        buttons.append(
+            [InlineKeyboardButton(f"{icon} {c.name[:28]}", callback_data=f"camp:{c.id}")]
+        )
+
+    buttons.append([InlineKeyboardButton("➕ Создать", callback_data="camp:new")])
+    return "<b>Кампании</b>\n\n" + "\n".join(lines), _back_kb(*buttons)
+
+
+async def _screen_campaign(cid: int) -> tuple[str, InlineKeyboardMarkup]:
+    async with SessionLocal() as db:
+        r = await db.execute(select(Campaign).where(Campaign.id == cid))
+        c = r.scalar_one_or_none()
+    if not c:
+        return "Кампания не найдена.", _back_kb()
+
+    prompt_preview = _esc((c.ai_system_prompt or "— не задан —")[:120])
+    offer_preview = _esc((c.offer_text or "— не задан —")[:120])
+    link_preview = _esc(c.offer_link or "— нет —")
+    initial_preview = _esc((getattr(c, "initial_message", "") or "— не задано —")[:120])
+
+    text = (
+        f"<b>🎯 {_esc(c.name)}</b>\n"
+        f"{'🟢 Активна' if c.is_active else '⚪️ Неактивна'}"
+        f" · {'🤖 AI' if c.use_ai else '📝 Скрипт'}\n\n"
+        f"<b>System prompt:</b>\n<i>{prompt_preview}</i>\n\n"
+        f"<b>Оффер:</b>\n<i>{offer_preview}</i>\n\n"
+        f"<b>Ссылка:</b> {link_preview}\n\n"
+        f"<b>Первое сообщение:</b>\n<i>{initial_preview}</i>"
+    )
+
+    toggle_text = "⏸ Выключить" if c.is_active else "▶️ Включить"
+    ai_text = "📝 Скрипт" if c.use_ai else "🤖 AI"
+    buttons = [
+        [
+            InlineKeyboardButton(toggle_text, callback_data=f"camp:{cid}:toggle"),
+            InlineKeyboardButton(ai_text, callback_data=f"camp:{cid}:ai"),
+        ],
+        [
+            InlineKeyboardButton("✏️ Промпт", callback_data=f"camp:{cid}:edit:prompt"),
+            InlineKeyboardButton("✏️ Оффер", callback_data=f"camp:{cid}:edit:offer"),
+        ],
+        [
+            InlineKeyboardButton("🔗 Ссылка", callback_data=f"camp:{cid}:edit:link"),
+            InlineKeyboardButton("💬 Первое сообщ.", callback_data=f"camp:{cid}:edit:initial"),
+        ],
+        [InlineKeyboardButton("‹ К кампаниям", callback_data="campaigns")],
+    ]
+    return text, _back_kb(*buttons)
+
+
+async def _create_default_campaign() -> int:
+    """Создаёт кампанию с настройками по умолчанию."""
+    from app.services.llm import DEFAULT_WARMUP_PROMPT
+
+    async with SessionLocal() as db:
+        c = Campaign(
+            name="Основная",
+            use_ai=True,
+            is_active=True,
+            ai_system_prompt=DEFAULT_WARMUP_PROMPT,
+            offer_text="кстати, у меня есть кое-что интересное для тебя — напиши если хочешь узнать подробнее)",
+            offer_link="",
+            initial_message="привет) рада что совпали 🙃",
+        )
+        db.add(c)
+        await db.flush()
+        cid = c.id
+        await db.commit()
+    return cid
+
+
+# ─── Обработчики ввода текста для редактирования полей кампании ───
+
+
+async def _handle_edit_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    uid = update.effective_user.id if update.effective_user else 0
+    cid = _editing.get(uid)
+    if not cid or not update.message:
+        return ConversationHandler.END
+    text = update.message.text or ""
+    if text == "/cancel":
+        await update.message.reply_text("Отменено.")
+        return ConversationHandler.END
+    async with SessionLocal() as db:
+        r = await db.execute(select(Campaign).where(Campaign.id == cid))
+        c = r.scalar_one_or_none()
+        if c:
+            c.ai_system_prompt = text
+            await db.commit()
+    screen_text, kb = await _screen_campaign(cid)
+    await update.message.reply_text("✅ System prompt обновлён.\n\n" + screen_text, parse_mode="HTML", reply_markup=kb)
+    return ConversationHandler.END
+
+
+async def _handle_edit_offer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    uid = update.effective_user.id if update.effective_user else 0
+    cid = _editing.get(uid)
+    if not cid or not update.message:
+        return ConversationHandler.END
+    text = update.message.text or ""
+    if text == "/cancel":
+        await update.message.reply_text("Отменено.")
+        return ConversationHandler.END
+    async with SessionLocal() as db:
+        r = await db.execute(select(Campaign).where(Campaign.id == cid))
+        c = r.scalar_one_or_none()
+        if c:
+            c.offer_text = text
+            await db.commit()
+    screen_text, kb = await _screen_campaign(cid)
+    await update.message.reply_text("✅ Текст оффера обновлён.\n\n" + screen_text, parse_mode="HTML", reply_markup=kb)
+    return ConversationHandler.END
+
+
+async def _handle_edit_link(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    uid = update.effective_user.id if update.effective_user else 0
+    cid = _editing.get(uid)
+    if not cid or not update.message:
+        return ConversationHandler.END
+    text = (update.message.text or "").strip()
+    if text == "/cancel":
+        await update.message.reply_text("Отменено.")
+        return ConversationHandler.END
+    async with SessionLocal() as db:
+        r = await db.execute(select(Campaign).where(Campaign.id == cid))
+        c = r.scalar_one_or_none()
+        if c:
+            c.offer_link = text
+            await db.commit()
+    screen_text, kb = await _screen_campaign(cid)
+    await update.message.reply_text("✅ Ссылка обновлена.\n\n" + screen_text, parse_mode="HTML", reply_markup=kb)
+    return ConversationHandler.END
+
+
+async def _handle_edit_initial(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    uid = update.effective_user.id if update.effective_user else 0
+    cid = _editing.get(uid)
+    if not cid or not update.message:
+        return ConversationHandler.END
+    text = update.message.text or ""
+    if text == "/cancel":
+        await update.message.reply_text("Отменено.")
+        return ConversationHandler.END
+    async with SessionLocal() as db:
+        r = await db.execute(select(Campaign).where(Campaign.id == cid))
+        c = r.scalar_one_or_none()
+        if c:
+            c.initial_message = text
+            await db.commit()
+    screen_text, kb = await _screen_campaign(cid)
+    await update.message.reply_text("✅ Первое сообщение обновлено.\n\n" + screen_text, parse_mode="HTML", reply_markup=kb)
+    return ConversationHandler.END
+
+
 # ─────────────────────────────────────────────────────── команды и колбэки
 
 
@@ -432,6 +625,73 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
                 note = f"Профиль: {PRESET_TITLES[name]}"
             screen = _screen_shadow()
 
+        elif data == "campaigns":
+            screen = await _screen_campaigns()
+
+        elif data == "camp:new":
+            cid = await _create_default_campaign()
+            note = "Кампания создана"
+            screen = await _screen_campaign(cid)
+
+        elif data.startswith("camp:"):
+            parts = data.split(":")
+            cid = int(parts[1])
+            action = parts[2] if len(parts) > 2 else ""
+            field = parts[3] if len(parts) > 3 else ""
+
+            if action == "toggle":
+                async with SessionLocal() as db:
+                    r = await db.execute(select(Campaign).where(Campaign.id == cid))
+                    c = r.scalar_one_or_none()
+                    if c:
+                        c.is_active = not c.is_active
+                        await db.commit()
+                        note = "Кампания " + ("включена" if c.is_active else "выключена")
+            elif action == "ai":
+                async with SessionLocal() as db:
+                    r = await db.execute(select(Campaign).where(Campaign.id == cid))
+                    c = r.scalar_one_or_none()
+                    if c:
+                        c.use_ai = not c.use_ai
+                        await db.commit()
+                        note = "Режим: " + ("AI" if c.use_ai else "скрипт")
+            elif action == "edit":
+                uid = update.effective_user.id
+                _editing[uid] = cid
+                prompts = {
+                    "prompt": ("Отправьте новый <b>system prompt</b> для AI.\n\n"
+                               "Это инструкция для нейросети — как вести диалог.\n"
+                               "/cancel — отмена"),
+                    "offer": ("Отправьте новый <b>текст оффера</b>.\n\n"
+                              "Это сообщение отправится после прогрева.\n"
+                              "/cancel — отмена"),
+                    "link": ("Отправьте новую <b>ссылку</b> для оффера.\n\n"
+                             "/cancel — отмена"),
+                    "initial": ("Отправьте <b>первое сообщение</b>.\n\n"
+                                "Оно отправится автоматически при взаимном лайке.\n"
+                                "Пустое = бот не пишет первым.\n"
+                                "/cancel — отмена"),
+                }
+                msg = prompts.get(field, "")
+                if msg:
+                    await q.answer()
+                    await q.edit_message_text(msg, parse_mode="HTML")
+                    # Store state in context for ConversationHandler
+                    state_map = {
+                        "prompt": EDIT_SYSTEM_PROMPT,
+                        "offer": EDIT_OFFER_TEXT,
+                        "link": EDIT_OFFER_LINK,
+                        "initial": EDIT_INITIAL_MSG,
+                    }
+                    context.user_data["edit_state"] = state_map[field]
+                    return
+                screen = await _screen_campaign(cid)
+            else:
+                screen = await _screen_campaign(cid)
+
+            if action != "edit":
+                screen = await _screen_campaign(cid)
+
         elif data == "shadow":
             screen = _screen_shadow()
         elif data == "accounts":
@@ -450,6 +710,23 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     await _show(update, text, kb)
 
 
+async def _route_text_edit(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Роутер текстовых сообщений — направляет в нужный обработчик редактирования."""
+    state = (context.user_data or {}).get("edit_state")
+    if state is None:
+        return
+    del context.user_data["edit_state"]
+    handlers = {
+        EDIT_SYSTEM_PROMPT: _handle_edit_prompt,
+        EDIT_OFFER_TEXT: _handle_edit_offer,
+        EDIT_OFFER_LINK: _handle_edit_link,
+        EDIT_INITIAL_MSG: _handle_edit_initial,
+    }
+    handler = handlers.get(state)
+    if handler:
+        await handler(update, context)
+
+
 async def start_admin_bot() -> None:
     global _app
     token = get_settings().admin_bot_token
@@ -461,6 +738,8 @@ async def start_admin_bot() -> None:
     _app = Application.builder().token(token).build()
     _app.add_handler(CommandHandler(["start", "panel", "menu", "status"], cmd_start))
     _app.add_handler(CommandHandler("worker", cmd_worker))
+    # Текстовые сообщения для редактирования полей кампании (до CallbackQueryHandler)
+    _app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, _route_text_edit))
     _app.add_handler(CallbackQueryHandler(on_callback))
     await _app.initialize()
     await _app.start()

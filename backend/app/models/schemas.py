@@ -182,6 +182,7 @@ class CampaignIn(BaseModel):
     name: str
     offer_text: str = ""
     offer_link: str = ""
+    initial_message: str = ""
     warmup_script: list[str] = Field(default_factory=list)
     use_ai: bool = True
     ai_system_prompt: str = ""

@@ -75,6 +75,33 @@ class LeadHandler:
         await self.db.flush()
         return lead
 
+    async def send_initial_message(
+        self,
+        client: DaivinchikClient,
+        account_id: int,
+        lead: Lead,
+        campaign_id: int | None = None,
+    ) -> str | None:
+        """Отправляет первое сообщение при взаимном лайке, если настроено в кампании."""
+        campaign = await self.get_campaign(lead.campaign_id or campaign_id)
+        if not campaign:
+            return None
+
+        # Берём initial_message из кампании; если пусто — не пишем первым
+        text = (getattr(campaign, "initial_message", "") or "").strip()
+        if not text:
+            return None
+
+        await human_delay(10, 60)
+        await typing_delay(text)
+        uid = lead.tg_user_id
+        await client.send_dm(uid, text, username=lead.tg_username)
+        self.db.add(LeadMessage(lead_id=lead.id, direction="out", text=text))
+        lead.message_count = (lead.message_count or 0) + 1
+        lead.stage = "warming"
+        await self.db.flush()
+        return text
+
     async def handle_incoming_dm(
         self,
         client: DaivinchikClient,
