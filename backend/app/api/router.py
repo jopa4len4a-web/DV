@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import logging
+import secrets
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
 import aiofiles
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Request, Response, UploadFile, File, WebSocket, WebSocketDisconnect
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -17,6 +20,7 @@ from app.config import ROOT, get_settings
 from app.database import SessionLocal, get_db
 from app.db.models import (
     ActivityLog,
+    AdminUser,
     Campaign,
     FilterRule,
     Lead,
@@ -71,7 +75,102 @@ from app.services.runtime_settings import (
 from app.services.worker import worker
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/api", tags=["api"])
+
+# ---- Auth ----
+_tokens: dict[str, datetime] = {}  # token -> expiry
+TOKEN_TTL = timedelta(hours=24)
+
+
+def _hash_pw(pw: str) -> str:
+    return hashlib.sha256(pw.encode()).hexdigest()
+
+
+def _verify_pw(pw: str, hashed: str) -> bool:
+    return hmac.compare_digest(_hash_pw(pw), hashed)
+
+
+def _make_token() -> str:
+    t = secrets.token_hex(32)
+    _tokens[t] = datetime.utcnow() + TOKEN_TTL
+    return t
+
+
+def _prune_tokens():
+    now = datetime.utcnow()
+    expired = [k for k, v in _tokens.items() if v < now]
+    for k in expired:
+        del _tokens[k]
+
+
+async def require_auth(request: Request):
+    """Dependency — проверяет токен из cookie или header."""
+    _prune_tokens()
+    token = request.cookies.get("cf_token") or request.headers.get("x-auth-token")
+    if not token or token not in _tokens:
+        raise HTTPException(401, "Не авторизован")
+    if _tokens[token] < datetime.utcnow():
+        del _tokens[token]
+        raise HTTPException(401, "Сессия истекла")
+
+
+auth_router = APIRouter(prefix="/api", tags=["auth"])
+router = APIRouter(prefix="/api", tags=["api"], dependencies=[Depends(require_auth)])
+
+
+@auth_router.get("/auth/check")
+async def auth_check(request: Request, db: AsyncSession = Depends(get_db)):
+    """Проверяет: есть ли админ в БД и валиден ли токен."""
+    r = await db.execute(select(AdminUser).limit(1))
+    has_admin = r.scalar_one_or_none() is not None
+    _prune_tokens()
+    token = request.cookies.get("cf_token") or request.headers.get("x-auth-token")
+    logged_in = bool(token and token in _tokens and _tokens[token] > datetime.utcnow())
+    return {"setup_done": has_admin, "logged_in": logged_in}
+
+
+@auth_router.post("/auth/setup")
+async def auth_setup(request: Request, db: AsyncSession = Depends(get_db)):
+    """Первый вход — создание логина и пароля."""
+    r = await db.execute(select(AdminUser).limit(1))
+    if r.scalar_one_or_none():
+        raise HTTPException(400, "Админ уже создан")
+    body = await request.json()
+    username = (body.get("username") or "").strip()
+    password = (body.get("password") or "").strip()
+    if len(username) < 3 or len(password) < 4:
+        raise HTTPException(400, "Логин ≥3, пароль ≥4 символов")
+    admin = AdminUser(username=username, password_hash=_hash_pw(password))
+    db.add(admin)
+    await db.commit()
+    token = _make_token()
+    resp = Response(content='{"ok":true}', media_type="application/json")
+    resp.set_cookie("cf_token", token, httponly=True, max_age=86400, samesite="lax")
+    return resp
+
+
+@auth_router.post("/auth/login")
+async def auth_login(request: Request, db: AsyncSession = Depends(get_db)):
+    body = await request.json()
+    username = (body.get("username") or "").strip()
+    password = (body.get("password") or "").strip()
+    r = await db.execute(select(AdminUser).where(AdminUser.username == username))
+    admin = r.scalar_one_or_none()
+    if not admin or not _verify_pw(password, admin.password_hash):
+        raise HTTPException(401, "Неверный логин или пароль")
+    token = _make_token()
+    resp = Response(content='{"ok":true}', media_type="application/json")
+    resp.set_cookie("cf_token", token, httponly=True, max_age=86400, samesite="lax")
+    return resp
+
+
+@auth_router.post("/auth/logout")
+async def auth_logout(request: Request):
+    token = request.cookies.get("cf_token")
+    if token and token in _tokens:
+        del _tokens[token]
+    resp = Response(content='{"ok":true}', media_type="application/json")
+    resp.delete_cookie("cf_token")
+    return resp
 
 
 async def _collect_stats(db: AsyncSession) -> DashboardStats:
@@ -837,7 +936,7 @@ async def swipe_series(hours: int = 24, db: AsyncSession = Depends(get_db)):
     ]
 
 
-@router.websocket("/ws")
+@auth_router.websocket("/ws")
 async def websocket_stats(ws: WebSocket):
     """Пушит снимок дашборда, чтобы панель не опрашивала REST по таймеру."""
     await ws.accept()

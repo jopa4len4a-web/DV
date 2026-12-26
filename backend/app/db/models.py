@@ -144,6 +144,15 @@ class LeadMessage(Base):
     lead: Mapped[Lead] = relationship(back_populates="messages")
 
 
+class AdminUser(Base):
+    __tablename__ = "admin_users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(120), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(256))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class SystemSettings(Base):
     __tablename__ = "system_settings"
 

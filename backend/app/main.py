@@ -5,13 +5,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.router import router
+from app.api.router import auth_router, router
 from app.config import ROOT, get_settings
 from app.database import Base, engine
 from app.db import models  # noqa: F401
 from app.db.models import Campaign, FilterRule, ProfileTemplate
 from app.services.scheduler import scheduler
-from app.telegram.admin_bot import start_admin_bot, stop_admin_bot
 
 logging.basicConfig(level=get_settings().log_level)
 logger = logging.getLogger(__name__)
@@ -81,10 +80,8 @@ async def lifespan(app: FastAPI):
     async with SessionLocal() as db:
         await load_from_db(db)
     await scheduler.start()
-    await start_admin_bot()
     logger.info("CharmFlow backend ready")
     yield
-    await stop_admin_bot()
     await scheduler.stop()
     from app.services.session_manager import session_manager
 
@@ -103,6 +100,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
 app.include_router(router)
 app.mount("/uploads", StaticFiles(directory=str(ROOT / "uploads")), name="uploads")
 
@@ -117,5 +115,5 @@ async def health():
         "status": "ok",
         "app": settings.app_name,
         "telegram_configured": bool(settings.telegram_api_id),
-        "admin_bot": bool(settings.admin_bot_token),
+        "panel": True,
     }

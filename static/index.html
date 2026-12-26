@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>CharmFlow</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -23,8 +22,16 @@ body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg
 #auth .logo{font-size:52px;margin-bottom:14px;filter:drop-shadow(0 0 20px #7c6cf055)}
 #auth h1{font-size:24px;font-weight:800;margin-bottom:6px;
   background:linear-gradient(135deg,var(--acc),var(--bl));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-#auth p{color:var(--dim);font-size:13px;max-width:260px}
-#auth-err{color:var(--r);font-size:12px;margin-top:12px}
+#auth p{color:var(--dim);font-size:13px;max-width:260px;margin-bottom:16px}
+#auth-err{color:var(--r);font-size:12px;margin-top:8px;min-height:16px}
+#auth-form{width:100%;max-width:300px}
+#auth-form .f{margin-bottom:10px;text-align:left}
+#auth-form .f label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px;font-weight:500}
+#auth-form .f input{width:100%;padding:11px 14px;background:var(--sf);border:1px solid var(--bd);
+  border-radius:12px;color:var(--tx);font-size:15px;outline:none}
+#auth-form .f input:focus{border-color:var(--acc)}
+#auth-form .bt{margin-top:6px}
+#auth-sub{font-size:11px;color:var(--dim);margin-top:10px}
 
 /* Pages */
 .pg{display:none;padding:14px 12px 0;animation:fi .2s ease}
@@ -37,7 +44,8 @@ body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg
 
 /* Nav */
 .nav{position:fixed;bottom:0;left:0;right:0;height:var(--navh);background:var(--sf);
-  border-top:1px solid var(--bd);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+  border-top:1px solid var(--bd);display:none;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.nav.on{display:flex}
 .nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:2px;background:none;border:none;color:var(--dim);font-size:10px;cursor:pointer;position:relative}
 .nav button.a{color:var(--acc)}
@@ -170,8 +178,10 @@ body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg
 <div id="auth">
   <div class="logo">💎</div>
   <h1>CharmFlow</h1>
-  <p>Откройте панель через Telegram бота для авторизации</p>
+  <p id="auth-desc">Загрузка...</p>
+  <div id="auth-form"></div>
   <div id="auth-err"></div>
+  <div id="auth-sub"></div>
 </div>
 
 <!-- DASHBOARD -->
@@ -218,10 +228,11 @@ body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg
   <div id="fl"></div>
   <div class="cl" style="margin-top:14px">Журнал</div>
   <div id="lg"></div>
+  <button class="bt bx" style="margin-top:20px" onclick="doLogout()">Выйти</button>
 </div>
 
 <!-- NAV -->
-<div class="nav">
+<div class="nav" id="nav">
   <button class="a" data-p="dash" onclick="go(this)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
     Обзор
@@ -250,48 +261,103 @@ body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg
 </div>
 
 <script>
-const tg=window.Telegram?.WebApp;
 const A=location.origin+'/api';
-let ok=false,_lf='all';
-
-/* === INIT === */
-(function(){
-  if(tg){
-    tg.ready();tg.expand();
-    try{tg.setHeaderColor('#0d0d0f')}catch(_){}
-    try{tg.setBackgroundColor('#0d0d0f')}catch(_){}
-    if(tg.initDataUnsafe?.user){
-      ok=true;
-      Q('auth').style.display='none';
-      Q('p-dash').classList.add('on');
-      lDash();
-    } else {
-      Q('auth-err').textContent='Откройте через бота @... кнопку "Панель"';
-    }
-  } else {
-    // Dev mode — direct browser
-    ok=true;Q('auth').style.display='none';Q('p-dash').classList.add('on');lDash();
-  }
-})();
+let _lf='all';
 
 /* === HELPERS === */
 function Q(id){return document.getElementById(id)}
 function E(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
 
-async function G(p){const r=await fetch(A+p);if(!r.ok)throw new Error(r.status);return r.json()}
-async function P(p,b){const r=await fetch(A+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});if(!r.ok)throw new Error(r.status);return r.json()}
-async function PA(p,b){const r=await fetch(A+p,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error(r.status);return r.json()}
-async function D(p){const r=await fetch(A+p,{method:'DELETE'});if(!r.ok)throw new Error(r.status);return r.json()}
-async function PU(p,b){const r=await fetch(A+p,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error(r.status);return r.json()}
+async function G(p){const r=await fetch(A+p,{credentials:'include'});if(r.status===401){showAuth();throw new Error('auth')}if(!r.ok)throw new Error(r.status);return r.json()}
+async function P(p,b){const r=await fetch(A+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{}),credentials:'include'});if(r.status===401){showAuth();throw new Error('auth')}if(!r.ok){const t=await r.text().catch(()=>'');throw new Error(t||r.status)}return r.json()}
+async function PA(p,b){const r=await fetch(A+p,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),credentials:'include'});if(r.status===401){showAuth();throw new Error('auth')}if(!r.ok)throw new Error(r.status);return r.json()}
+async function D(p){const r=await fetch(A+p,{method:'DELETE',credentials:'include'});if(r.status===401){showAuth();throw new Error('auth')}if(!r.ok)throw new Error(r.status);return r.json()}
+async function PU(p,b){const r=await fetch(A+p,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),credentials:'include'});if(r.status===401){showAuth();throw new Error('auth')}if(!r.ok)throw new Error(r.status);return r.json()}
 
 function ts(m,ms){const t=Q('tt');t.textContent=m;t.classList.add('sh');setTimeout(()=>t.classList.remove('sh'),ms||2200)}
 function om(h){Q('mc').innerHTML=h;Q('mw').classList.add('sh')}
 function cm(){Q('mw').classList.remove('sh')}
 
 function sb(s){const m={active:['bg','активен'],paused:['bo','пауза'],banned:['br','бан'],
-  shadow:['bo','⚠ тень'],connecting:['bb','подкл.']};const[c,t]=m[s]||['bd',s];return '<span class="b '+c+'">'+t+'</span>'}
+  shadow:['bo','тень'],connecting:['bb','подкл.']};const[c,t]=m[s]||['bd',s];return '<span class="b '+c+'">'+t+'</span>'}
 function lb(s){const m={converted:['bg','конверсия'],warming:['bo','прогрев'],
   offered:['ba','оффер'],new:['bb','новый']};const[c,t]=m[s]||['bd',s];return '<span class="b '+c+'">'+t+'</span>'}
+
+/* === AUTH === */
+function showAuth(){
+  Q('auth').style.display='flex';
+  Q('nav').classList.remove('on');
+  document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));
+}
+function enterApp(){
+  Q('auth').style.display='none';
+  Q('nav').classList.add('on');
+  Q('p-dash').classList.add('on');
+  lDash();
+}
+function showSetupForm(){
+  Q('auth-desc').textContent='Первый вход — создайте логин и пароль';
+  Q('auth-form').innerHTML=
+    '<div class="f"><label>Логин</label><input id="i-user" autocomplete="username"></div>'+
+    '<div class="f"><label>Пароль</label><input id="i-pass" type="password" autocomplete="new-password"></div>'+
+    '<div class="f"><label>Повторите пароль</label><input id="i-pass2" type="password" autocomplete="new-password"></div>'+
+    '<button class="bt bp" onclick="doSetup()">Создать</button>';
+  Q('auth-sub').textContent='';
+}
+function showLoginForm(){
+  Q('auth-desc').textContent='Войдите в панель управления';
+  Q('auth-form').innerHTML=
+    '<div class="f"><label>Логин</label><input id="i-user" autocomplete="username"></div>'+
+    '<div class="f"><label>Пароль</label><input id="i-pass" type="password" autocomplete="current-password"></div>'+
+    '<button class="bt bp" onclick="doLogin()">Войти</button>';
+  Q('auth-sub').textContent='';
+}
+
+async function doSetup(){
+  const u=Q('i-user').value.trim(),p=Q('i-pass').value,p2=Q('i-pass2').value;
+  Q('auth-err').textContent='';
+  if(u.length<3){Q('auth-err').textContent='Логин минимум 3 символа';return}
+  if(p.length<4){Q('auth-err').textContent='Пароль минимум 4 символа';return}
+  if(p!==p2){Q('auth-err').textContent='Пароли не совпадают';return}
+  try{
+    await fetch(A+'/auth/setup',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:u,password:p}),credentials:'include'});
+    enterApp();
+  }catch(e){Q('auth-err').textContent='Ошибка: '+e.message}
+}
+
+async function doLogin(){
+  const u=Q('i-user').value.trim(),p=Q('i-pass').value;
+  Q('auth-err').textContent='';
+  try{
+    const r=await fetch(A+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:u,password:p}),credentials:'include'});
+    if(!r.ok){Q('auth-err').textContent='Неверный логин или пароль';return}
+    enterApp();
+  }catch(e){Q('auth-err').textContent='Ошибка соединения'}
+}
+
+async function doLogout(){
+  try{await fetch(A+'/auth/logout',{method:'POST',credentials:'include'})}catch(_){}
+  showAuth();
+  checkAuth();
+}
+
+async function checkAuth(){
+  try{
+    const r=await fetch(A+'/auth/check',{credentials:'include'});
+    const d=await r.json();
+    if(d.logged_in){enterApp();return}
+    if(!d.setup_done){showSetupForm()}
+    else{showLoginForm()}
+  }catch(e){
+    Q('auth-desc').textContent='Сервер недоступен';
+    Q('auth-form').innerHTML='<button class="bt bs" onclick="checkAuth()">Повторить</button>';
+  }
+}
+
+/* === INIT === */
+checkAuth();
 
 /* === NAV === */
 function go(el){
@@ -317,16 +383,16 @@ async function lDash(){
       '<div class="m"><div class="v">'+st.leads_warming+'</div><div class="l">Прогрев</div></div>'+
       '<div class="m"><div class="v">'+st.leads_converted+'</div><div class="l">Конверсий</div></div>'+
       '<div class="m"><div class="v">'+st.likes_received_today+'</div><div class="l">Входящих</div></div>'+
-      '<div class="m"><div class="v">'+st.shadow_warnings+'</div><div class="l">⚠ Риск</div></div>';
+      '<div class="m"><div class="v">'+st.shadow_warnings+'</div><div class="l">Риск</div></div>';
     const ac=await G('/accounts');
     Q('da').innerHTML=ac.length?ac.map(a=>'<div class="cd li" onclick="mAcc('+a.id+')">'+
       '<div class="li-i" style="background:'+(a.status==='active'?'#2dd4a010':'#6b6b7b10')+'">'+(a.status==='active'?'🟢':a.status==='paused'?'⏸':'⚪')+'</div>'+
       '<div class="li-b"><div class="li-n">'+E(a.label||a.phone)+'</div>'+
       '<div class="li-s">↑'+a.likes_sent_today+' ↓'+a.likes_received_today+' ♥'+a.mutual_today+' · '+Math.round((a.shadow_score||0)*100)+'%</div></div>'+
       sb(a.status)+'</div>').join(''):'<div class="emp"><div class="emp-i">📱</div>Нет аккаунтов</div>';
-  }catch(e){ts('Ошибка: '+e.message)}
+  }catch(e){if(e.message!=='auth')ts('Ошибка: '+e.message)}
 }
-async function tgW(r){try{await P(r?'/worker/stop':'/worker/start');ts(r?'Остановлен':'Запущен');lDash()}catch(e){ts(e.message)}}
+async function tgW(r){try{await P(r?'/worker/stop':'/worker/start');ts(r?'Остановлен':'Запущен');lDash()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 /* === ACCOUNTS === */
 async function lAcc(){
@@ -337,7 +403,7 @@ async function lAcc(){
       '<div class="li-b"><div class="li-n">'+E(a.label||a.phone)+'</div>'+
       '<div class="li-s">'+E(a.phone)+' · '+a.likes_sent_today+' лайков</div></div>'+
       sb(a.status)+'</div>').join(''):'<div class="emp"><div class="emp-i">📱</div>Нет аккаунтов</div>';
-  }catch(e){ts(e.message)}
+  }catch(e){if(e.message!=='auth')ts(e.message)}
 }
 
 function mAddAcc(){
@@ -355,12 +421,12 @@ function mAddAcc(){
 
 let _lid='';
 async function doLs(){try{const r=await P('/accounts/login/start',{label:Q('i-al').value,phone:Q('i-ap').value});
-  _lid=r.login_id;Q('ls2').style.display='block';ts('Код отправлен')}catch(e){ts('Ошибка')}}
+  _lid=r.login_id;Q('ls2').style.display='block';ts('Код отправлен')}catch(e){if(e.message!=='auth')ts('Ошибка')}}
 async function doLv(){try{const r=await P('/accounts/login/verify',{login_id:_lid,code:Q('i-ac').value});
   if(r.needs_password){Q('ls3').style.display='block';ts('Нужен 2FA')}
-  else{cm();ts('Добавлен');lAcc();lDash()}}catch(e){ts('Ошибка')}}
+  else{cm();ts('Добавлен');lAcc();lDash()}}catch(e){if(e.message!=='auth')ts('Ошибка')}}
 async function doLp(){try{await P('/accounts/login/password',{login_id:_lid,password:Q('i-aw').value});
-  cm();ts('Добавлен');lAcc();lDash()}catch(e){ts('Ошибка')}}
+  cm();ts('Добавлен');lAcc();lDash()}catch(e){if(e.message!=='auth')ts('Ошибка')}}
 
 async function mAcc(id){
   try{
@@ -386,9 +452,9 @@ async function mAcc(id){
         a.recent_leads.map(l=>'<div class="li" onclick="cm();setTimeout(function(){mLead('+l.id+')},300)">'+
           '<div class="li-b"><div class="li-n">'+E(l.display_name)+'</div><div class="li-s">'+l.message_count+' сообщ.</div></div>'+
           lb(l.stage)+'</div>').join(''):''));
-  }catch(e){ts(e.message)}
+  }catch(e){if(e.message!=='auth')ts(e.message)}
 }
-async function aAct(id,act){try{await P('/accounts/'+id+'/'+act);ts('✓');cm();lDash();lAcc()}catch(e){ts(e.message)}}
+async function aAct(id,act){try{await P('/accounts/'+id+'/'+act);ts('OK');cm();lDash();lAcc()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 /* === CAMPAIGNS === */
 let _cdata={};
@@ -401,7 +467,7 @@ async function lCmp(){
       '<div class="li-s">'+(x.use_ai?'AI':'Скрипт')+' · '+E((x.offer_text||'').substring(0,40))+'</div></div>'+
       '<span class="b '+(x.is_active?'bg':'bd')+'">'+(x.is_active?'вкл':'выкл')+'</span></div>'}).join('')
       :'<div class="emp"><div class="emp-i">🎯</div>Нет кампаний</div>';
-  }catch(e){ts(e.message)}
+  }catch(e){if(e.message!=='auth')ts(e.message)}
 }
 
 function mCmp(id){
@@ -418,12 +484,12 @@ function mCmp(id){
     '<div class="brow" style="margin-top:12px">'+
     '<button class="bt bs" onclick="tgCmp('+id+',\'is_active\','+(!c.is_active)+')">'+(c.is_active?'⏸ Выкл':'▶ Вкл')+'</button>'+
     '<button class="bt bs" onclick="tgCmp('+id+',\'use_ai\','+(!c.use_ai)+')">'+(c.use_ai?'📝 Скрипт':'🤖 AI')+'</button></div>'+
-    '<button class="bt bs" style="margin-top:7px" onclick="mEditCmp('+id+')">✏️ Редактировать</button>'+
-    '<button class="bt bx" style="margin-top:7px" onclick="dCmp('+id+')">🗑 Удалить</button>');
+    '<button class="bt bs" style="margin-top:7px" onclick="mEditCmp('+id+')">Редактировать</button>'+
+    '<button class="bt bx" style="margin-top:7px" onclick="dCmp('+id+')">Удалить</button>');
 }
 
-async function tgCmp(id,f,v){try{await PA('/campaigns/'+id,{[f]:v});ts('✓');cm();lCmp()}catch(e){ts(e.message)}}
-async function dCmp(id){if(!confirm('Удалить?'))return;try{await D('/campaigns/'+id);ts('Удалено');cm();lCmp()}catch(e){ts(e.message)}}
+async function tgCmp(id,f,v){try{await PA('/campaigns/'+id,{[f]:v});ts('OK');cm();lCmp()}catch(e){if(e.message!=='auth')ts(e.message)}}
+async function dCmp(id){if(!confirm('Удалить?'))return;try{await D('/campaigns/'+id);ts('Удалено');cm();lCmp()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 function mEditCmp(id){
   const c=_cdata[id]||{};
@@ -439,7 +505,7 @@ function mEditCmp(id){
 async function svCmp(id){
   try{await PA('/campaigns/'+id,{name:Q('ec-n').value,ai_system_prompt:Q('ec-p').value,
     offer_text:Q('ec-o').value,offer_link:Q('ec-l').value,initial_message:Q('ec-i').value});
-    ts('Сохранено');cm();lCmp()}catch(e){ts(e.message)}
+    ts('Сохранено');cm();lCmp()}catch(e){if(e.message!=='auth')ts(e.message)}
 }
 
 function mAddCmp(){
@@ -453,7 +519,7 @@ function mAddCmp(){
 }
 async function crCmp(){try{await P('/campaigns',{name:Q('nc-n').value,offer_text:Q('nc-o').value,
   offer_link:Q('nc-l').value,use_ai:Q('nc-ai').classList.contains('on'),
-  ai_system_prompt:Q('nc-p').value,warmup_script:[]});cm();ts('Создано');lCmp()}catch(e){ts(e.message)}}
+  ai_system_prompt:Q('nc-p').value,warmup_script:[]});cm();ts('Создано');lCmp()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 /* === LEADS === */
 let _lds=[];
@@ -465,7 +531,7 @@ async function lLed(){
         t.classList.add('a');_lf=t.dataset.s;rLed()};
     });
     rLed();
-  }catch(e){ts(e.message)}
+  }catch(e){if(e.message!=='auth')ts(e.message)}
 }
 function rLed(){
   const f=_lf==='all'?_lds:_lds.filter(l=>l.stage===_lf);
@@ -489,30 +555,27 @@ async function mLead(id){
       '<div class="chi"><input id="chi" placeholder="Сообщение..." onkeydown="if(event.key===\'Enter\')sMsg('+id+')">'+
       '<button onclick="sMsg('+id+')">➤</button></div>');
     const b=Q('chb');if(b)b.scrollTop=b.scrollHeight;
-  }catch(e){ts(e.message)}
+  }catch(e){if(e.message!=='auth')ts(e.message)}
 }
 async function sMsg(id){const i=Q('chi');if(!i||!i.value.trim())return;
-  try{await P('/leads/'+id+'/messages',{text:i.value});ts('Отправлено');mLead(id)}catch(e){ts(e.message)}}
+  try{await P('/leads/'+id+'/messages',{text:i.value});ts('Отправлено');mLead(id)}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 /* === SETTINGS === */
 async function lCfg(){
   try{
     const[tpl,flt]=await Promise.all([G('/templates'),G('/filters')]);
-    // Templates
     Q('tl').innerHTML=tpl.length?tpl.map(t=>'<div class="cd li" onclick="mTpl('+t.id+')">'+
       '<div class="li-i" style="background:var(--acc-d)">'+(t.gender==='female'?'♀':'♂')+'</div>'+
       '<div class="li-b"><div class="li-n">'+E(t.name)+'</div>'+
       '<div class="li-s">'+t.age+' лет · '+E(t.city||'—')+'</div></div>'+
       '<span class="b '+(t.is_active?'bg':'bd')+'">'+(t.is_active?'вкл':'выкл')+'</span></div>').join('')
       :'<div style="font-size:12px;color:var(--dim);padding:6px 0">Пусто</div>';
-    // Filters
     Q('fl').innerHTML=flt.length?flt.map(f=>'<div class="cd li" onclick="mFlt('+f.id+')">'+
       '<div class="li-i" style="background:#60a5fa12">🔍</div>'+
       '<div class="li-b"><div class="li-n">'+E(f.name)+'</div>'+
       '<div class="li-s">'+f.min_age+'-'+f.max_age+' · стоп: '+E((f.skip_keywords||[]).join(', ')||'нет')+'</div></div>'+
       '<span class="b '+(f.is_active?'bg':'bd')+'">'+(f.is_active?'вкл':'выкл')+'</span></div>').join('')
       :'<div style="font-size:12px;color:var(--dim);padding:6px 0">Пусто</div>';
-    // Anti-shadow
     try{
       const as=await G('/settings/anti-shadow');
       Q('asc').innerHTML=
@@ -522,11 +585,10 @@ async function lCfg(){
         '<div class="sr"><span class="k">Пауза свайп</span><span>'+(as.swipe_delay_min_sec||'—')+'–'+(as.swipe_delay_max_sec||'—')+'с</span></div>'+
         '<div class="sr"><span class="k">Часы</span><span>'+(as.daily_active_hours||'—')+'</span></div>'+
         '<div class="prs">'+
-        '<div class="pr'+(as._preset==='safe'?' a':'')+'" onclick="asPreset(\'safe\')">🛡 Safe</div>'+
-        '<div class="pr'+(as._preset==='balanced'?' a':'')+'" onclick="asPreset(\'balanced\')">⚖ Balanced</div>'+
-        '<div class="pr'+(as._preset==='aggressive'?' a':'')+'" onclick="asPreset(\'aggressive\')">🔥 Aggressive</div></div>';
+        '<div class="pr'+(as._preset==='safe'?' a':'')+'" onclick="asPreset(\'safe\')">Safe</div>'+
+        '<div class="pr'+(as._preset==='balanced'?' a':'')+'" onclick="asPreset(\'balanced\')">Balanced</div>'+
+        '<div class="pr'+(as._preset==='aggressive'?' a':'')+'" onclick="asPreset(\'aggressive\')">Aggressive</div></div>';
     }catch(_){Q('asc').innerHTML='<div style="font-size:12px;color:var(--dim)">Не настроено</div>'}
-    // Logs
     try{
       const logs=await G('/logs?limit=15');
       Q('lg').innerHTML=logs.length?logs.map(l=>'<div style="padding:5px 0;border-bottom:1px solid var(--bd);font-size:11px">'+
@@ -534,7 +596,7 @@ async function lCfg(){
         '<span style="color:var(--dim)">'+new Date(l.created_at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+'</span> '+
         E((l.message||'').substring(0,80))+'</div>').join(''):'<div style="font-size:12px;color:var(--dim);padding:6px 0">Пусто</div>';
     }catch(_){Q('lg').innerHTML=''}
-  }catch(e){ts(e.message)}
+  }catch(e){if(e.message!=='auth')ts(e.message)}
 }
 
 async function asPreset(p){
@@ -546,7 +608,7 @@ async function asPreset(p){
     aggressive:{max_likes_per_hour:25,max_likes_per_day:200,max_incoming_per_hour:20,
       swipe_delay_min_sec:2,swipe_delay_max_sec:6,session_break_min_sec:120,session_break_max_sec:600,daily_active_hours:16}
   };
-  try{await PU('/settings/anti-shadow',{...presets[p],_preset:p});ts('Пресет: '+p);lCfg()}catch(e){ts(e.message)}
+  try{await PU('/settings/anti-shadow',{...presets[p],_preset:p});ts('Пресет: '+p);lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}
 }
 
 /* Templates */
@@ -561,7 +623,7 @@ function mAddTpl(){
 }
 async function crTpl(){try{await P('/templates',{name:Q('nt-n').value,gender:Q('nt-g').value,
   age:+Q('nt-a').value,city:Q('nt-c').value,bio:Q('nt-b').value,
-  looking_for:Q('nt-g').value==='female'?'male':'female'});cm();ts('Создан');lCfg()}catch(e){ts(e.message)}}
+  looking_for:Q('nt-g').value==='female'?'male':'female'});cm();ts('Создан');lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 async function mTpl(id){
   try{
@@ -576,11 +638,11 @@ async function mTpl(id){
       '<div class="cd" style="font-size:12px">'+E(t.bio||'—')+'</div>'+
       '<div class="brow" style="margin-top:12px">'+
       '<button class="bt bs" onclick="tgTpl('+id+','+(!t.is_active)+')">'+(t.is_active?'⏸ Выкл':'▶ Вкл')+'</button>'+
-      '<button class="bt bx" onclick="dTpl('+id+')">🗑</button></div>');
-  }catch(e){ts(e.message)}
+      '<button class="bt bx" onclick="dTpl('+id+')">Удалить</button></div>');
+  }catch(e){if(e.message!=='auth')ts(e.message)}
 }
-async function tgTpl(id,v){try{await PA('/templates/'+id,{is_active:v});ts('✓');cm();lCfg()}catch(e){ts(e.message)}}
-async function dTpl(id){if(!confirm('Удалить?'))return;try{await D('/templates/'+id);ts('Удалено');cm();lCfg()}catch(e){ts(e.message)}}
+async function tgTpl(id,v){try{await PA('/templates/'+id,{is_active:v});ts('OK');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
+async function dTpl(id){if(!confirm('Удалить?'))return;try{await D('/templates/'+id);ts('Удалено');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 /* Filters */
 function mAddFlt(){
@@ -598,7 +660,7 @@ async function crFlt(){try{
   const kw=Q('nf-kw').value.split(',').map(s=>s.trim()).filter(Boolean);
   await P('/filters',{name:Q('nf-n').value,min_age:+Q('nf-mn').value,max_age:+Q('nf-mx').value,
     cities:ct,skip_keywords:kw,require_photo:Q('nf-ph').classList.contains('on')});
-  cm();ts('Создан');lCfg()}catch(e){ts(e.message)}}
+  cm();ts('Создан');lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 async function mFlt(id){
   try{
@@ -610,11 +672,11 @@ async function mFlt(id){
       '<div class="sr"><span class="k">Фото</span><span>'+(f.require_photo?'✅':'—')+'</span></div>'+
       '<div class="brow" style="margin-top:12px">'+
       '<button class="bt bs" onclick="tgFlt('+id+','+(!f.is_active)+')">'+(f.is_active?'⏸ Выкл':'▶ Вкл')+'</button>'+
-      '<button class="bt bx" onclick="dFlt('+id+')">🗑</button></div>');
-  }catch(e){ts(e.message)}
+      '<button class="bt bx" onclick="dFlt('+id+')">Удалить</button></div>');
+  }catch(e){if(e.message!=='auth')ts(e.message)}
 }
-async function tgFlt(id,v){try{await PA('/filters/'+id,{is_active:v});ts('✓');cm();lCfg()}catch(e){ts(e.message)}}
-async function dFlt(id){if(!confirm('Удалить?'))return;try{await D('/filters/'+id);ts('Удалено');cm();lCfg()}catch(e){ts(e.message)}}
+async function tgFlt(id,v){try{await PA('/filters/'+id,{is_active:v});ts('OK');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
+async function dFlt(id){if(!confirm('Удалить?'))return;try{await D('/filters/'+id);ts('Удалено');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
 </script>
 </body>
 </html>
