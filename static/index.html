@@ -3,589 +3,618 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>CharmFlow Panel</title>
+<title>CharmFlow</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
-  --bg:#0f0f0f;--card:#1a1a1a;--border:#2a2a2a;--text:#e5e5e5;--dim:#888;
-  --accent:#6c5ce7;--accent2:#a29bfe;--green:#00b894;--red:#d63031;--orange:#fdcb6e;
-  --radius:12px;
+  --bg:#0d0d0f;--sf:#151518;--sf2:#1c1c21;--bd:#27272e;
+  --tx:#e8e8ef;--dim:#6b6b7b;--acc:#7c6cf0;--acc-d:#7c6cf022;
+  --g:#2dd4a0;--r:#f87171;--o:#fbbf24;--bl:#60a5fa;
+  --rad:14px;--navh:58px;
 }
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);
-  padding-bottom:70px;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
-.page{display:none;padding:12px;animation:fadeIn .2s}
-.page.active{display:block}
-@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg);color:var(--tx);
+  min-height:100vh;padding-bottom:calc(var(--navh)+env(safe-area-inset-bottom)+10px);
+  overflow-x:hidden;font-size:14px;line-height:1.4}
+
+/* Auth */
+#auth{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:100vh;padding:24px;text-align:center}
+#auth .logo{font-size:52px;margin-bottom:14px;filter:drop-shadow(0 0 20px #7c6cf055)}
+#auth h1{font-size:24px;font-weight:800;margin-bottom:6px;
+  background:linear-gradient(135deg,var(--acc),var(--bl));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#auth p{color:var(--dim);font-size:13px;max-width:260px}
+#auth-err{color:var(--r);font-size:12px;margin-top:12px}
+
+/* Pages */
+.pg{display:none;padding:14px 12px 0;animation:fi .2s ease}
+.pg.on{display:block}
+@keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+.pg-t{font-size:20px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
+.add-b{width:34px;height:34px;border-radius:50%;background:var(--acc);border:none;color:#fff;
+  font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 
 /* Nav */
-.nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border);
-  display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
-.nav-btn{flex:1;padding:8px 0 6px;text-align:center;color:var(--dim);font-size:10px;
-  cursor:pointer;transition:.15s;border:none;background:none}
-.nav-btn.active{color:var(--accent2)}
-.nav-btn svg{display:block;margin:0 auto 2px;width:22px;height:22px}
+.nav{position:fixed;bottom:0;left:0;right:0;height:var(--navh);background:var(--sf);
+  border-top:1px solid var(--bd);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;background:none;border:none;color:var(--dim);font-size:10px;cursor:pointer;position:relative}
+.nav button.a{color:var(--acc)}
+.nav button.a::before{content:'';position:absolute;top:-1px;left:28%;right:28%;
+  height:2px;background:var(--acc);border-radius:0 0 2px 2px}
+.nav svg{width:20px;height:20px}
 
-/* Cards */
-.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
-  padding:14px;margin-bottom:10px}
-.card-title{font-size:13px;color:var(--dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+/* Card */
+.cd{background:var(--sf);border:1px solid var(--bd);border-radius:var(--rad);
+  padding:12px;margin-bottom:8px}
+.cd:active{transform:scale(.985);transition:.1s}
+.cl{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
 
 /* Metrics */
-.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
-.metric{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
-  padding:12px;text-align:center}
-.metric .val{font-size:24px;font-weight:700}
-.metric .lbl{font-size:11px;color:var(--dim);margin-top:2px}
+.met{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:12px}
+.m{background:var(--sf);border:1px solid var(--bd);border-radius:var(--rad);padding:12px 8px;text-align:center}
+.m .v{font-size:24px;font-weight:800;background:linear-gradient(135deg,var(--acc),var(--bl));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.m .l{font-size:10px;color:var(--dim);margin-top:2px}
 
-/* Badges */
-.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
-.badge-green{background:#00b89433;color:var(--green)}
-.badge-red{background:#d6303133;color:var(--red)}
-.badge-orange{background:#fdcb6e33;color:var(--orange)}
-.badge-dim{background:#88888833;color:var(--dim)}
+/* Worker */
+.wb{background:var(--sf);border:1px solid var(--bd);border-radius:var(--rad);
+  padding:10px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.wd{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.wd.on{background:var(--g);box-shadow:0 0 8px var(--g)}
+.wd.off{background:var(--r)}
+.wi{flex:1;font-size:13px}
+.wi small{color:var(--dim);display:block;font-size:11px}
 
-/* Lists */
-.list-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;
-  border-bottom:1px solid var(--border);cursor:pointer}
-.list-item:last-child{border-bottom:none}
-.list-left{flex:1;min-width:0}
-.list-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.list-sub{font-size:12px;color:var(--dim);margin-top:2px}
+/* Badge */
+.b{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
+.bg{background:#2dd4a018;color:var(--g)}.br{background:#f8717118;color:var(--r)}
+.bo{background:#fbbf2418;color:var(--o)}.bb{background:#60a5fa18;color:var(--bl)}
+.ba{background:var(--acc-d);color:var(--acc)}.bd{background:#6b6b7b18;color:var(--dim)}
+
+/* List item */
+.li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd);cursor:pointer}
+.li:last-child{border-bottom:none}
+.li-i{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;
+  justify-content:center;font-size:15px;flex-shrink:0}
+.li-b{flex:1;min-width:0}
+.li-n{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-s{font-size:12px;color:var(--dim);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;
-  border-radius:var(--radius);font-size:14px;font-weight:600;border:none;cursor:pointer;
-  transition:.15s;width:100%}
-.btn-primary{background:var(--accent);color:#fff}
-.btn-primary:active{background:#5b4bd5}
-.btn-danger{background:var(--red);color:#fff}
-.btn-secondary{background:var(--border);color:var(--text)}
-.btn-sm{padding:6px 12px;font-size:12px;width:auto}
+.bt{display:flex;align-items:center;justify-content:center;gap:5px;padding:11px 16px;
+  border-radius:var(--rad);font-size:14px;font-weight:600;border:none;cursor:pointer;width:100%}
+.bt:active{transform:scale(.97);transition:.1s}
+.bp{background:var(--acc);color:#fff}.bs{background:var(--sf2);color:var(--tx);border:1px solid var(--bd)}
+.bx{background:#f8717118;color:var(--r)}.bsm{padding:7px 13px;font-size:12px;width:auto;border-radius:10px}
+.brow{display:flex;gap:7px}.brow .bt{flex:1}
 
 /* Forms */
-.field{margin-bottom:12px}
-.field label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
-.field input,.field textarea,.field select{width:100%;padding:10px 12px;background:var(--bg);
-  border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;outline:none}
-.field input:focus,.field textarea:focus{border-color:var(--accent)}
-.field textarea{resize:vertical;min-height:80px}
+.f{margin-bottom:12px}
+.f label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px;font-weight:500}
+.f input,.f textarea,.f select{width:100%;padding:10px 12px;background:var(--bg);
+  border:1px solid var(--bd);border-radius:10px;color:var(--tx);font-size:14px;
+  font-family:inherit;outline:none}
+.f input:focus,.f textarea:focus{border-color:var(--acc)}
+.f textarea{resize:vertical;min-height:70px}
 
 /* Toggle */
-.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
-.toggle{width:44px;height:24px;background:var(--border);border-radius:12px;position:relative;
-  cursor:pointer;transition:.2s}
-.toggle.on{background:var(--accent)}
-.toggle::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;
+.tg-r{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+.tg{width:44px;height:24px;background:var(--bd);border-radius:12px;position:relative;
+  cursor:pointer;flex-shrink:0}
+.tg.on{background:var(--acc)}
+.tg::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;
   background:#fff;border-radius:50%;transition:.2s}
-.toggle.on::after{left:22px}
-
-/* Worker bar */
-.worker-bar{display:flex;gap:8px;margin-bottom:12px}
-.worker-bar .btn{flex:1}
-.worker-status{text-align:center;font-size:12px;color:var(--dim);margin-bottom:6px}
+.tg.on::after{left:22px}
 
 /* Modal */
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:none;
-  align-items:flex-end;justify-content:center}
-.modal-bg.show{display:flex}
-.modal{background:var(--card);border-radius:16px 16px 0 0;width:100%;max-width:500px;
-  max-height:85vh;overflow-y:auto;padding:20px;animation:slideUp .25s}
-@keyframes slideUp{from{transform:translateY(100%)}to{transform:none}}
-.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
-.modal-header h3{font-size:16px}
-.modal-close{background:none;border:none;color:var(--dim);font-size:24px;cursor:pointer;padding:4px}
+.mw{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;display:none;
+  align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+.mw.sh{display:flex}
+.mo{background:var(--sf);border-radius:18px 18px 0 0;width:100%;max-width:500px;
+  max-height:88vh;overflow-y:auto;padding:18px 14px calc(14px+env(safe-area-inset-bottom));
+  animation:su .3s cubic-bezier(.16,1,.3,1)}
+@keyframes su{from{transform:translateY(100%)}to{transform:none}}
+.mo-bar{width:34px;height:4px;background:var(--bd);border-radius:2px;margin:0 auto 14px}
+.mo h3{font-size:17px;font-weight:700;margin-bottom:14px}
 
-/* Tabs */
-.tabs{display:flex;gap:4px;margin-bottom:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.tab{padding:6px 14px;border-radius:8px;font-size:13px;white-space:nowrap;cursor:pointer;
-  background:var(--border);color:var(--dim);border:none;transition:.15s}
-.tab.active{background:var(--accent);color:#fff}
+/* Chat */
+.ch{max-height:300px;overflow-y:auto;margin-bottom:10px}
+.bu{max-width:80%;padding:9px 13px;border-radius:16px;font-size:13px;margin-bottom:5px;
+  line-height:1.35;word-break:break-word}
+.bu.out{background:var(--acc);margin-left:auto;border-bottom-right-radius:4px}
+.bu.in{background:var(--sf2);border-bottom-left-radius:4px}
+.bu-t{font-size:10px;color:var(--dim);margin-top:1px}
+.chi{display:flex;gap:7px}
+.chi input{flex:1;padding:10px 13px;background:var(--bg);border:1px solid var(--bd);
+  border-radius:22px;color:var(--tx);font-size:14px;outline:none}
+.chi button{width:40px;height:40px;border-radius:50%;background:var(--acc);
+  border:none;color:#fff;font-size:17px;cursor:pointer;flex-shrink:0}
 
 /* Toast */
-.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--card);
-  border:1px solid var(--border);border-radius:var(--radius);padding:10px 20px;font-size:13px;
-  z-index:300;opacity:0;transition:.3s;pointer-events:none}
-.toast.show{opacity:1}
+.tt{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-60px);
+  background:var(--sf);border:1px solid var(--bd);border-radius:12px;
+  padding:9px 18px;font-size:13px;z-index:300;transition:.3s cubic-bezier(.16,1,.3,1);
+  box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.tt.sh{transform:translateX(-50%) translateY(0)}
 
-/* Loading */
-.spinner{display:inline-block;width:16px;height:16px;border:2px solid var(--border);
-  border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.loading-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:250;
-  display:flex;align-items:center;justify-content:center}
-.loading-overlay .spinner{width:32px;height:32px;border-width:3px}
+/* Empty */
+.emp{text-align:center;padding:40px 16px;color:var(--dim)}
+.emp-i{font-size:40px;margin-bottom:8px;filter:grayscale(.4)}
 
-/* Empty state */
-.empty{text-align:center;padding:40px 20px;color:var(--dim)}
-.empty-icon{font-size:40px;margin-bottom:8px}
+/* Tabs */
+.tabs{display:flex;gap:5px;margin-bottom:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none;padding-bottom:2px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:6px 14px;border-radius:18px;font-size:12px;font-weight:600;white-space:nowrap;
+  cursor:pointer;background:var(--sf2);color:var(--dim);border:1px solid var(--bd)}
+.tab.a{background:var(--acc);color:#fff;border-color:var(--acc)}
+
+/* Stat row */
+.sr{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px}
+.sr:last-child{border-bottom:none}
+.sr .k{color:var(--dim)}
+
+/* Presets */
+.prs{display:flex;gap:7px;margin-top:10px}
+.pr{flex:1;padding:9px;border-radius:11px;text-align:center;font-size:11px;font-weight:600;
+  background:var(--sf2);border:2px solid var(--bd);cursor:pointer}
+.pr.a{border-color:var(--acc);background:var(--acc-d)}
 </style>
 </head>
 <body>
+<div class="tt" id="tt"></div>
 
-<div id="toast" class="toast"></div>
+<!-- AUTH -->
+<div id="auth">
+  <div class="logo">💎</div>
+  <h1>CharmFlow</h1>
+  <p>Откройте панель через Telegram бота для авторизации</p>
+  <div id="auth-err"></div>
+</div>
 
 <!-- DASHBOARD -->
-<div id="page-dash" class="page active">
-  <div class="worker-status" id="worker-status">—</div>
-  <div class="worker-bar">
-    <button class="btn btn-primary btn-sm" onclick="workerStart()">▶ Старт</button>
-    <button class="btn btn-danger btn-sm" onclick="workerStop()">⏹ Стоп</button>
-  </div>
-  <div class="metrics" id="metrics"></div>
-  <div class="card">
-    <div class="card-title">Аккаунты</div>
-    <div id="dash-accounts"></div>
-  </div>
+<div id="p-dash" class="pg">
+  <div id="wb" class="wb"></div>
+  <div class="met" id="met"></div>
+  <div class="cl">Аккаунты</div>
+  <div id="da"></div>
 </div>
 
 <!-- ACCOUNTS -->
-<div id="page-accounts" class="page">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-    <h2 style="font-size:18px">Аккаунты</h2>
-    <button class="btn btn-primary btn-sm" onclick="showAddAccount()">+ Добавить</button>
-  </div>
-  <div id="accounts-list"></div>
+<div id="p-acc" class="pg">
+  <div class="pg-t">Аккаунты <button class="add-b" onclick="mAddAcc()">+</button></div>
+  <div id="al"></div>
 </div>
 
 <!-- CAMPAIGNS -->
-<div id="page-campaigns" class="page">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-    <h2 style="font-size:18px">Кампании</h2>
-    <button class="btn btn-primary btn-sm" onclick="showAddCampaign()">+ Создать</button>
-  </div>
-  <div id="campaigns-list"></div>
+<div id="p-cmp" class="pg">
+  <div class="pg-t">Кампании <button class="add-b" onclick="mAddCmp()">+</button></div>
+  <div id="cml"></div>
 </div>
 
 <!-- LEADS -->
-<div id="page-leads" class="page">
-  <h2 style="font-size:18px;margin-bottom:12px">Лиды</h2>
-  <div class="tabs" id="lead-tabs">
-    <button class="tab active" data-stage="all">Все</button>
-    <button class="tab" data-stage="new">Новые</button>
-    <button class="tab" data-stage="warming">Прогрев</button>
-    <button class="tab" data-stage="offered">Оффер</button>
-    <button class="tab" data-stage="converted">Конверсия</button>
+<div id="p-led" class="pg">
+  <div class="pg-t">Лиды</div>
+  <div class="tabs" id="ltabs">
+    <div class="tab a" data-s="all">Все</div>
+    <div class="tab" data-s="new">Новые</div>
+    <div class="tab" data-s="warming">Прогрев</div>
+    <div class="tab" data-s="offered">Оффер</div>
+    <div class="tab" data-s="converted">Готово</div>
   </div>
-  <div id="leads-list"></div>
+  <div id="ll"></div>
 </div>
 
 <!-- SETTINGS -->
-<div id="page-settings" class="page">
-  <h2 style="font-size:18px;margin-bottom:12px">Настройки</h2>
-  <div class="card">
-    <div class="card-title">Шаблоны профилей</div>
-    <div id="templates-list"></div>
-    <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="showAddTemplate()">+ Шаблон</button>
-  </div>
-  <div class="card">
-    <div class="card-title">Фильтры</div>
-    <div id="filters-list"></div>
-  </div>
-  <div class="card">
-    <div class="card-title">Анти-шадоубан</div>
-    <div id="antishadow-cfg"></div>
-  </div>
+<div id="p-cfg" class="pg">
+  <div class="pg-t">Настройки</div>
+  <div class="cl">Анти-шадоубан</div>
+  <div class="cd" id="asc"></div>
+  <div class="cl" style="margin-top:14px">Шаблоны <button class="bsm bs" onclick="mAddTpl()" style="float:right;margin-top:-4px">+ Шаблон</button></div>
+  <div id="tl"></div>
+  <div class="cl" style="margin-top:14px">Фильтры <button class="bsm bs" onclick="mAddFlt()" style="float:right;margin-top:-4px">+ Фильтр</button></div>
+  <div id="fl"></div>
+  <div class="cl" style="margin-top:14px">Журнал</div>
+  <div id="lg"></div>
 </div>
 
 <!-- NAV -->
 <div class="nav">
-  <button class="nav-btn active" data-page="dash">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/></svg>
-    Главная
+  <button class="a" data-p="dash" onclick="go(this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    Обзор
   </button>
-  <button class="nav-btn" data-page="accounts">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+  <button data-p="acc" onclick="go(this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/></svg>
     Аккаунты
   </button>
-  <button class="nav-btn" data-page="campaigns">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+  <button data-p="cmp" onclick="go(this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
     Кампании
   </button>
-  <button class="nav-btn" data-page="leads">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z"/></svg>
+  <button data-p="led" onclick="go(this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z"/></svg>
     Лиды
   </button>
-  <button class="nav-btn" data-page="settings">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-    Настройки
+  <button data-p="cfg" onclick="go(this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    Ещё
   </button>
 </div>
 
-<!-- MODALS -->
-<div id="modal-bg" class="modal-bg" onclick="if(event.target===this)closeModal()">
-  <div class="modal" id="modal-content"></div>
+<!-- MODAL -->
+<div id="mw" class="mw" onclick="if(event.target===this)cm()">
+  <div class="mo"><div class="mo-bar"></div><div id="mc"></div></div>
 </div>
 
 <script>
-const tg = window.Telegram?.WebApp;
-if(tg){tg.ready();tg.expand();tg.setHeaderColor('#0f0f0f');tg.setBackgroundColor('#0f0f0f')}
+const tg=window.Telegram?.WebApp;
+const A=location.origin+'/api';
+let ok=false,_lf='all';
 
-const API = location.origin + '/api';
-let _accounts=[], _campaigns=[], _leads=[], _templates=[], _filters=[];
-let _leadFilter='all';
+/* === INIT === */
+(function(){
+  if(tg){
+    tg.ready();tg.expand();
+    try{tg.setHeaderColor('#0d0d0f')}catch(_){}
+    try{tg.setBackgroundColor('#0d0d0f')}catch(_){}
+    if(tg.initDataUnsafe?.user){
+      ok=true;
+      Q('auth').style.display='none';
+      Q('p-dash').classList.add('on');
+      lDash();
+    } else {
+      Q('auth-err').textContent='Откройте через бота @... кнопку "Панель"';
+    }
+  } else {
+    // Dev mode — direct browser
+    ok=true;Q('auth').style.display='none';Q('p-dash').classList.add('on');lDash();
+  }
+})();
 
-// --- Helpers ---
-async function api(path,opts={}){
-  const r=await fetch(API+path,{headers:{'Content-Type':'application/json'},...opts});
-  if(!r.ok) throw new Error(await r.text());
-  return r.json();
-}
-function toast(msg,ms=2000){
-  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'),ms);
-}
-function statusBadge(s){
-  if(s==='active') return '<span class="badge badge-green">активен</span>';
-  if(s==='paused') return '<span class="badge badge-orange">пауза</span>';
-  if(s==='banned') return '<span class="badge badge-red">бан</span>';
-  return `<span class="badge badge-dim">${s}</span>`;
-}
-function stageBadge(s){
-  if(s==='converted') return '<span class="badge badge-green">конверсия</span>';
-  if(s==='warming') return '<span class="badge badge-orange">прогрев</span>';
-  if(s==='offered') return '<span class="badge badge-accent" style="background:#6c5ce733;color:var(--accent2)">оффер</span>';
-  return `<span class="badge badge-dim">${s}</span>`;
+/* === HELPERS === */
+function Q(id){return document.getElementById(id)}
+function E(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
+
+async function G(p){const r=await fetch(A+p);if(!r.ok)throw new Error(r.status);return r.json()}
+async function P(p,b){const r=await fetch(A+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});if(!r.ok)throw new Error(r.status);return r.json()}
+async function PA(p,b){const r=await fetch(A+p,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error(r.status);return r.json()}
+async function D(p){const r=await fetch(A+p,{method:'DELETE'});if(!r.ok)throw new Error(r.status);return r.json()}
+async function PU(p,b){const r=await fetch(A+p,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error(r.status);return r.json()}
+
+function ts(m,ms){const t=Q('tt');t.textContent=m;t.classList.add('sh');setTimeout(()=>t.classList.remove('sh'),ms||2200)}
+function om(h){Q('mc').innerHTML=h;Q('mw').classList.add('sh')}
+function cm(){Q('mw').classList.remove('sh')}
+
+function sb(s){const m={active:['bg','активен'],paused:['bo','пауза'],banned:['br','бан'],
+  shadow:['bo','⚠ тень'],connecting:['bb','подкл.']};const[c,t]=m[s]||['bd',s];return '<span class="b '+c+'">'+t+'</span>'}
+function lb(s){const m={converted:['bg','конверсия'],warming:['bo','прогрев'],
+  offered:['ba','оффер'],new:['bb','новый']};const[c,t]=m[s]||['bd',s];return '<span class="b '+c+'">'+t+'</span>'}
+
+/* === NAV === */
+function go(el){
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('a'));
+  document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));
+  el.classList.add('a');Q('p-'+el.dataset.p).classList.add('on');
+  ({dash:lDash,acc:lAcc,cmp:lCmp,led:lLed,cfg:lCfg})[el.dataset.p]?.();
 }
 
-// --- Navigation ---
-document.querySelectorAll('.nav-btn').forEach(b=>{
-  b.addEventListener('click',()=>{
-    document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
-    document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
-    b.classList.add('active');
-    document.getElementById('page-'+b.dataset.page).classList.add('active');
-    loadPage(b.dataset.page);
-  });
-});
-
-function loadPage(p){
-  if(p==='dash') loadDashboard();
-  else if(p==='accounts') loadAccounts();
-  else if(p==='campaigns') loadCampaigns();
-  else if(p==='leads') loadLeads();
-  else if(p==='settings') loadSettings();
-}
-
-// --- Dashboard ---
-async function loadDashboard(){
+/* === DASHBOARD === */
+async function lDash(){
   try{
-    const [stats, ws] = await Promise.all([api('/stats'), api('/worker/status')]);
-    document.getElementById('worker-status').innerHTML = ws.running
-      ? '🟢 Воркер работает' : '🔴 Воркер остановлен';
-    document.getElementById('metrics').innerHTML = `
-      <div class="metric"><div class="val">${stats.accounts_active}/${stats.accounts_total}</div><div class="lbl">Аккаунты</div></div>
-      <div class="metric"><div class="val">${stats.likes_sent_today}</div><div class="lbl">Лайков</div></div>
-      <div class="metric"><div class="val">${stats.mutual_today}</div><div class="lbl">Мэтчей</div></div>
-      <div class="metric"><div class="val">${stats.leads_total}</div><div class="lbl">Лидов</div></div>
-      <div class="metric"><div class="val">${stats.leads_warming}</div><div class="lbl">Прогрев</div></div>
-      <div class="metric"><div class="val">${stats.leads_converted}</div><div class="lbl">Конверсий</div></div>
-      <div class="metric"><div class="val">${stats.likes_received_today}</div><div class="lbl">Входящих</div></div>
-      <div class="metric"><div class="val">${stats.shadow_warnings}</div><div class="lbl">⚠ Шадоубан</div></div>
-    `;
-    const accs = await api('/accounts');
-    _accounts = accs;
-    document.getElementById('dash-accounts').innerHTML = accs.length
-      ? accs.map(a=>`<div class="list-item" onclick="showAccountDetail(${a.id})">
-          <div class="list-left"><div class="list-name">${a.label||a.phone}</div>
-          <div class="list-sub">${a.phone} · лайков: ${a.likes_sent_today}</div></div>
-          ${statusBadge(a.status)}</div>`).join('')
-      : '<div class="empty"><div class="empty-icon">📱</div>Нет аккаунтов</div>';
-  }catch(e){toast('Ошибка: '+e.message)}
+    const[st,ws]=await Promise.all([G('/stats'),G('/worker/status')]);
+    Q('wb').innerHTML='<div class="wd '+(ws.running?'on':'off')+'"></div>'+
+      '<div class="wi">Воркер '+(ws.running?'работает':'остановлен')+
+      '<small>'+(ws.last_tick?'цикл '+ws.last_tick.split('T')[1]?.substring(0,8):'—')+'</small></div>'+
+      '<button class="bsm '+(ws.running?'bx':'bp bt')+'" onclick="tgW('+ws.running+')">'+(ws.running?'Стоп':'Старт')+'</button>';
+    Q('met').innerHTML=
+      '<div class="m"><div class="v">'+st.accounts_active+'/'+st.accounts_total+'</div><div class="l">Аккаунты</div></div>'+
+      '<div class="m"><div class="v">'+st.likes_sent_today+'</div><div class="l">Лайков</div></div>'+
+      '<div class="m"><div class="v">'+st.mutual_today+'</div><div class="l">Мэтчей</div></div>'+
+      '<div class="m"><div class="v">'+st.leads_total+'</div><div class="l">Лидов</div></div>'+
+      '<div class="m"><div class="v">'+st.leads_warming+'</div><div class="l">Прогрев</div></div>'+
+      '<div class="m"><div class="v">'+st.leads_converted+'</div><div class="l">Конверсий</div></div>'+
+      '<div class="m"><div class="v">'+st.likes_received_today+'</div><div class="l">Входящих</div></div>'+
+      '<div class="m"><div class="v">'+st.shadow_warnings+'</div><div class="l">⚠ Риск</div></div>';
+    const ac=await G('/accounts');
+    Q('da').innerHTML=ac.length?ac.map(a=>'<div class="cd li" onclick="mAcc('+a.id+')">'+
+      '<div class="li-i" style="background:'+(a.status==='active'?'#2dd4a010':'#6b6b7b10')+'">'+(a.status==='active'?'🟢':a.status==='paused'?'⏸':'⚪')+'</div>'+
+      '<div class="li-b"><div class="li-n">'+E(a.label||a.phone)+'</div>'+
+      '<div class="li-s">↑'+a.likes_sent_today+' ↓'+a.likes_received_today+' ♥'+a.mutual_today+' · '+Math.round((a.shadow_score||0)*100)+'%</div></div>'+
+      sb(a.status)+'</div>').join(''):'<div class="emp"><div class="emp-i">📱</div>Нет аккаунтов</div>';
+  }catch(e){ts('Ошибка: '+e.message)}
 }
+async function tgW(r){try{await P(r?'/worker/stop':'/worker/start');ts(r?'Остановлен':'Запущен');lDash()}catch(e){ts(e.message)}}
 
-async function workerStart(){
-  try{await api('/worker/start',{method:'POST'});toast('Воркер запущен');loadDashboard()}
-  catch(e){toast('Ошибка: '+e.message)}
-}
-async function workerStop(){
-  try{await api('/worker/stop',{method:'POST'});toast('Воркер остановлен');loadDashboard()}
-  catch(e){toast('Ошибка: '+e.message)}
-}
-
-// --- Accounts ---
-async function loadAccounts(){
+/* === ACCOUNTS === */
+async function lAcc(){
   try{
-    _accounts = await api('/accounts');
-    const el = document.getElementById('accounts-list');
-    el.innerHTML = _accounts.length
-      ? _accounts.map(a=>`<div class="card list-item" onclick="showAccountDetail(${a.id})" style="cursor:pointer">
-          <div class="list-left"><div class="list-name">${a.label||a.phone}</div>
-          <div class="list-sub">${a.phone}</div></div>
-          ${statusBadge(a.status)}</div>`).join('')
-      : '<div class="empty"><div class="empty-icon">📱</div>Нет аккаунтов<br><small>Нажмите + чтобы добавить</small></div>';
-  }catch(e){toast('Ошибка: '+e.message)}
+    const ac=await G('/accounts');
+    Q('al').innerHTML=ac.length?ac.map(a=>'<div class="cd li" onclick="mAcc('+a.id+')">'+
+      '<div class="li-i" style="background:'+(a.status==='active'?'#2dd4a010':'#6b6b7b10')+'">'+(a.status==='active'?'🟢':'⏸')+'</div>'+
+      '<div class="li-b"><div class="li-n">'+E(a.label||a.phone)+'</div>'+
+      '<div class="li-s">'+E(a.phone)+' · '+a.likes_sent_today+' лайков</div></div>'+
+      sb(a.status)+'</div>').join(''):'<div class="emp"><div class="emp-i">📱</div>Нет аккаунтов</div>';
+  }catch(e){ts(e.message)}
 }
 
-function showAddAccount(){
-  openModal('Добавить аккаунт',`
-    <div class="field"><label>Метка</label><input id="acc-label" placeholder="Аня"></div>
-    <div class="field"><label>Телефон</label><input id="acc-phone" placeholder="+79001234567"></div>
-    <button class="btn btn-primary" onclick="doLoginStart()">Отправить код</button>
-    <div id="login-step2" style="display:none;margin-top:12px">
-      <div class="field"><label>Код из Telegram</label><input id="acc-code" inputmode="numeric"></div>
-      <button class="btn btn-primary" onclick="doLoginVerify()">Подтвердить</button>
-    </div>
-    <div id="login-step3" style="display:none;margin-top:12px">
-      <div class="field"><label>Пароль 2FA</label><input id="acc-pass" type="password"></div>
-      <button class="btn btn-primary" onclick="doLoginPassword()">Войти</button>
-    </div>
-  `);
-}
-let _loginId='';
-async function doLoginStart(){
-  try{
-    const r=await api('/accounts/login/start',{method:'POST',body:JSON.stringify({
-      label:document.getElementById('acc-label').value,
-      phone:document.getElementById('acc-phone').value
-    })});
-    _loginId=r.login_id;
-    document.getElementById('login-step2').style.display='block';
-    toast('Код отправлен');
-  }catch(e){toast('Ошибка: '+e.message)}
-}
-async function doLoginVerify(){
-  try{
-    const r=await api('/accounts/login/verify',{method:'POST',body:JSON.stringify({
-      login_id:_loginId, code:document.getElementById('acc-code').value
-    })});
-    if(r.needs_password){document.getElementById('login-step3').style.display='block';toast('Нужен пароль 2FA')}
-    else{closeModal();toast('Аккаунт добавлен');loadAccounts()}
-  }catch(e){toast('Ошибка: '+e.message)}
-}
-async function doLoginPassword(){
-  try{
-    await api('/accounts/login/password',{method:'POST',body:JSON.stringify({
-      login_id:_loginId, password:document.getElementById('acc-pass').value
-    })});
-    closeModal();toast('Аккаунт добавлен');loadAccounts();
-  }catch(e){toast('Ошибка: '+e.message)}
+function mAddAcc(){
+  om('<h3>Добавить аккаунт</h3>'+
+    '<div class="f"><label>Метка</label><input id="i-al" placeholder="Аня"></div>'+
+    '<div class="f"><label>Телефон</label><input id="i-ap" placeholder="+79001234567" type="tel"></div>'+
+    '<button class="bt bp" onclick="doLs()">Отправить код</button>'+
+    '<div id="ls2" style="display:none;margin-top:12px">'+
+    '<div class="f"><label>Код из Telegram</label><input id="i-ac" inputmode="numeric" maxlength="6"></div>'+
+    '<button class="bt bp" onclick="doLv()">Подтвердить</button></div>'+
+    '<div id="ls3" style="display:none;margin-top:12px">'+
+    '<div class="f"><label>Пароль 2FA</label><input id="i-aw" type="password"></div>'+
+    '<button class="bt bp" onclick="doLp()">Войти</button></div>');
 }
 
-async function showAccountDetail(id){
+let _lid='';
+async function doLs(){try{const r=await P('/accounts/login/start',{label:Q('i-al').value,phone:Q('i-ap').value});
+  _lid=r.login_id;Q('ls2').style.display='block';ts('Код отправлен')}catch(e){ts('Ошибка')}}
+async function doLv(){try{const r=await P('/accounts/login/verify',{login_id:_lid,code:Q('i-ac').value});
+  if(r.needs_password){Q('ls3').style.display='block';ts('Нужен 2FA')}
+  else{cm();ts('Добавлен');lAcc();lDash()}}catch(e){ts('Ошибка')}}
+async function doLp(){try{await P('/accounts/login/password',{login_id:_lid,password:Q('i-aw').value});
+  cm();ts('Добавлен');lAcc();lDash()}catch(e){ts('Ошибка')}}
+
+async function mAcc(id){
   try{
-    const a=await api('/accounts/'+id);
-    openModal(a.label||a.phone,`
-      <div style="margin-bottom:12px">
-        <div style="font-size:13px;color:var(--dim)">Телефон</div>
-        <div>${a.phone}</div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
-        <div class="metric"><div class="val">${a.likes_sent_today}</div><div class="lbl">Лайки</div></div>
-        <div class="metric"><div class="val">${a.mutual_today}</div><div class="lbl">Мэтчи</div></div>
-        <div class="metric"><div class="val">${a.leads_total||0}</div><div class="lbl">Лиды</div></div>
-      </div>
-      <div style="margin-bottom:8px">Статус: ${statusBadge(a.status)}</div>
-      <div style="margin-bottom:8px;font-size:12px;color:var(--dim)">Shadow: ${Math.round((a.shadow_score||0)*100)}%</div>
-      ${a.last_error?`<div style="margin-bottom:8px;font-size:12px;color:var(--red)">${a.last_error}</div>`:''}
-      <div style="display:flex;gap:8px;margin-top:12px">
-        ${a.status==='active'
-          ?'<button class="btn btn-secondary btn-sm" onclick="accAction('+id+\',pause\')">⏸ Пауза</button>'
-          :'<button class="btn btn-primary btn-sm" onclick="accAction('+id+\',activate\')">▶ Активировать</button>'}
-      </div>
-      ${a.recent_leads?.length?`
-        <div class="card-title" style="margin-top:16px">Последние лиды</div>
-        ${a.recent_leads.map(l=>`<div class="list-item" onclick="showLeadDetail(${l.id})">
-          <div class="list-left"><div class="list-name">${l.display_name}</div>
-          <div class="list-sub">${l.message_count} сообщ.</div></div>
-          ${stageBadge(l.stage)}</div>`).join('')}`:''}
-    `);
-  }catch(e){toast('Ошибка: '+e.message)}
+    const a=await G('/accounts/'+id);
+    om('<h3>'+E(a.label||a.phone)+'</h3>'+
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px">'+
+      '<div class="m"><div class="v" style="font-size:18px">'+a.likes_sent_today+'</div><div class="l">Лайки</div></div>'+
+      '<div class="m"><div class="v" style="font-size:18px">'+a.mutual_today+'</div><div class="l">Мэтчи</div></div>'+
+      '<div class="m"><div class="v" style="font-size:18px">'+(a.leads_total||0)+'</div><div class="l">Лиды</div></div></div>'+
+      '<div class="sr"><span class="k">Телефон</span><span>'+E(a.phone)+'</span></div>'+
+      '<div class="sr"><span class="k">Статус</span>'+sb(a.status)+'</div>'+
+      '<div class="sr"><span class="k">Риск бана</span><span>'+Math.round((a.shadow_score||0)*100)+'%</span></div>'+
+      '<div class="sr"><span class="k">Дайвинчик</span><span>'+(a.daivinchik_registered?'✅':'❌')+'</span></div>'+
+      (a.last_error?'<div style="margin-top:8px;padding:9px;background:#f8717112;border-radius:10px;font-size:12px;color:var(--r)">'+E(a.last_error)+'</div>':'')+
+      '<div class="brow" style="margin-top:12px">'+
+      (a.status==='active'
+        ?'<button class="bt bs" onclick="aAct('+id+',\'pause\')">⏸ Пауза</button>'
+        :'<button class="bt bp" onclick="aAct('+id+',\'activate\')">▶ Старт</button>')+
+      '<button class="bt bs" onclick="aAct('+id+',\'ping\')">📡 Ping</button></div>'+
+      (a.daivinchik_registered?'<button class="bt bs" style="margin-top:7px" onclick="aAct('+id+',\'accept-likes\')">❤ Принять лайки</button>':'')+
+      (!a.daivinchik_registered?'<button class="bt bp" style="margin-top:7px" onclick="aAct('+id+',\'register\')">🤖 Регистрация</button>':'')+
+      ((a.recent_leads||[]).length?'<div class="cl" style="margin-top:14px">Последние лиды</div>'+
+        a.recent_leads.map(l=>'<div class="li" onclick="cm();setTimeout(function(){mLead('+l.id+')},300)">'+
+          '<div class="li-b"><div class="li-n">'+E(l.display_name)+'</div><div class="li-s">'+l.message_count+' сообщ.</div></div>'+
+          lb(l.stage)+'</div>').join(''):''));
+  }catch(e){ts(e.message)}
 }
+async function aAct(id,act){try{await P('/accounts/'+id+'/'+act);ts('✓');cm();lDash();lAcc()}catch(e){ts(e.message)}}
 
-async function accAction(id,action){
+/* === CAMPAIGNS === */
+let _cdata={};
+async function lCmp(){
   try{
-    await api('/accounts/'+id+'/'+action,{method:'POST'});
-    toast(action==='pause'?'Пауза':'Активирован');
-    closeModal();loadAccounts();loadDashboard();
-  }catch(e){toast('Ошибка: '+e.message)}
+    const c=await G('/campaigns');
+    Q('cml').innerHTML=c.length?c.map(x=>{_cdata[x.id]=x;return '<div class="cd li" onclick="mCmp('+x.id+')">'+
+      '<div class="li-i" style="background:'+(x.is_active?'#2dd4a010':'#6b6b7b10')+'">'+(x.use_ai?'🤖':'📝')+'</div>'+
+      '<div class="li-b"><div class="li-n">'+E(x.name)+'</div>'+
+      '<div class="li-s">'+(x.use_ai?'AI':'Скрипт')+' · '+E((x.offer_text||'').substring(0,40))+'</div></div>'+
+      '<span class="b '+(x.is_active?'bg':'bd')+'">'+(x.is_active?'вкл':'выкл')+'</span></div>'}).join('')
+      :'<div class="emp"><div class="emp-i">🎯</div>Нет кампаний</div>';
+  }catch(e){ts(e.message)}
 }
 
-// --- Campaigns ---
-async function loadCampaigns(){
+function mCmp(id){
+  const c=_cdata[id];if(!c)return;
+  om('<h3>'+E(c.name)+'</h3>'+
+    '<div style="margin-bottom:10px">'+(c.is_active?'<span class="b bg">активна</span>':'<span class="b bd">выкл</span>')+
+    ' '+(c.use_ai?'<span class="b ba">AI</span>':'<span class="b bd">скрипт</span>')+'</div>'+
+    '<div class="cl">System Prompt</div>'+
+    '<div class="cd" style="font-size:12px;color:var(--dim);white-space:pre-wrap;max-height:100px;overflow-y:auto">'+E(c.ai_system_prompt||'— не задан —')+'</div>'+
+    '<div class="cl">Оффер</div>'+
+    '<div class="cd" style="font-size:12px;white-space:pre-wrap">'+E(c.offer_text||'— пусто —')+'</div>'+
+    '<div class="cl">Ссылка</div><div class="cd" style="font-size:12px">'+E(c.offer_link||'— нет —')+'</div>'+
+    (c.initial_message?'<div class="cl">Первое сообщение</div><div class="cd" style="font-size:12px">'+E(c.initial_message)+'</div>':'')+
+    '<div class="brow" style="margin-top:12px">'+
+    '<button class="bt bs" onclick="tgCmp('+id+',\'is_active\','+(!c.is_active)+')">'+(c.is_active?'⏸ Выкл':'▶ Вкл')+'</button>'+
+    '<button class="bt bs" onclick="tgCmp('+id+',\'use_ai\','+(!c.use_ai)+')">'+(c.use_ai?'📝 Скрипт':'🤖 AI')+'</button></div>'+
+    '<button class="bt bs" style="margin-top:7px" onclick="mEditCmp('+id+')">✏️ Редактировать</button>'+
+    '<button class="bt bx" style="margin-top:7px" onclick="dCmp('+id+')">🗑 Удалить</button>');
+}
+
+async function tgCmp(id,f,v){try{await PA('/campaigns/'+id,{[f]:v});ts('✓');cm();lCmp()}catch(e){ts(e.message)}}
+async function dCmp(id){if(!confirm('Удалить?'))return;try{await D('/campaigns/'+id);ts('Удалено');cm();lCmp()}catch(e){ts(e.message)}}
+
+function mEditCmp(id){
+  const c=_cdata[id]||{};
+  om('<h3>Редактировать</h3>'+
+    '<div class="f"><label>Название</label><input id="ec-n" value="'+E(c.name||'')+'"></div>'+
+    '<div class="f"><label>System Prompt</label><textarea id="ec-p" rows="3">'+E(c.ai_system_prompt||'')+'</textarea></div>'+
+    '<div class="f"><label>Оффер</label><textarea id="ec-o">'+E(c.offer_text||'')+'</textarea></div>'+
+    '<div class="f"><label>Ссылка</label><input id="ec-l" value="'+E(c.offer_link||'')+'"></div>'+
+    '<div class="f"><label>Первое сообщение</label><textarea id="ec-i">'+E(c.initial_message||'')+'</textarea></div>'+
+    '<button class="bt bp" onclick="svCmp('+id+')">Сохранить</button>');
+}
+
+async function svCmp(id){
+  try{await PA('/campaigns/'+id,{name:Q('ec-n').value,ai_system_prompt:Q('ec-p').value,
+    offer_text:Q('ec-o').value,offer_link:Q('ec-l').value,initial_message:Q('ec-i').value});
+    ts('Сохранено');cm();lCmp()}catch(e){ts(e.message)}
+}
+
+function mAddCmp(){
+  om('<h3>Новая кампания</h3>'+
+    '<div class="f"><label>Название</label><input id="nc-n"></div>'+
+    '<div class="f"><label>System Prompt</label><textarea id="nc-p" rows="3"></textarea></div>'+
+    '<div class="f"><label>Оффер</label><textarea id="nc-o"></textarea></div>'+
+    '<div class="f"><label>Ссылка</label><input id="nc-l" placeholder="https://..."></div>'+
+    '<div class="tg-r"><span>AI прогрев</span><div class="tg on" id="nc-ai" onclick="this.classList.toggle(\'on\')"></div></div>'+
+    '<button class="bt bp" onclick="crCmp()">Создать</button>');
+}
+async function crCmp(){try{await P('/campaigns',{name:Q('nc-n').value,offer_text:Q('nc-o').value,
+  offer_link:Q('nc-l').value,use_ai:Q('nc-ai').classList.contains('on'),
+  ai_system_prompt:Q('nc-p').value,warmup_script:[]});cm();ts('Создано');lCmp()}catch(e){ts(e.message)}}
+
+/* === LEADS === */
+let _lds=[];
+async function lLed(){
   try{
-    const r=await fetch(API+'/campaigns',{headers:{'Content-Type':'application/json'}});
-    // campaigns endpoint may not exist yet, handle gracefully
-    if(!r.ok){document.getElementById('campaigns-list').innerHTML='<div class="empty"><div class="empty-icon">📊</div>Нет кампаний</div>';return}
-    _campaigns = await r.json();
-    const el = document.getElementById('campaigns-list');
-    el.innerHTML = _campaigns.length
-      ? _campaigns.map(c=>`<div class="card" onclick="showCampaignDetail(${c.id})" style="cursor:pointer">
-          <div class="list-name">${c.name}</div>
-          <div class="list-sub" style="margin-top:4px">${c.use_ai?'🤖 AI':'📝 Скрипт'} · ${c.offer_text?.substring(0,50)||'—'}...</div>
-        </div>`).join('')
-      : '<div class="empty"><div class="empty-icon">📊</div>Нет кампаний</div>';
-  }catch(e){toast('Ошибка: '+e.message)}
-}
-
-function showAddCampaign(){
-  openModal('Новая кампания',`
-    <div class="field"><label>Название</label><input id="cmp-name"></div>
-    <div class="field"><label>Оффер</label><textarea id="cmp-offer"></textarea></div>
-    <div class="field"><label>Ссылка</label><input id="cmp-link" placeholder="https://..."></div>
-    <div class="toggle-row"><span>AI прогрев</span><div class="toggle on" id="cmp-ai" onclick="this.classList.toggle('on')"></div></div>
-    <div class="field"><label>System prompt (AI)</label><textarea id="cmp-prompt"></textarea></div>
-    <button class="btn btn-primary" onclick="doCreateCampaign()">Создать</button>
-  `);
-}
-
-async function doCreateCampaign(){
-  try{
-    await api('/campaigns',{method:'POST',body:JSON.stringify({
-      name:document.getElementById('cmp-name').value,
-      offer_text:document.getElementById('cmp-offer').value,
-      offer_link:document.getElementById('cmp-link').value,
-      use_ai:document.getElementById('cmp-ai').classList.contains('on'),
-      ai_system_prompt:document.getElementById('cmp-prompt').value,
-      warmup_script:[]
-    })});
-    closeModal();toast('Кампания создана');loadCampaigns();
-  }catch(e){toast('Ошибка: '+e.message)}
-}
-
-async function showCampaignDetail(id){
-  const c=_campaigns.find(x=>x.id===id);
-  if(!c) return;
-  openModal(c.name,`
-    <div class="field"><label>Оффер</label><div style="font-size:14px">${c.offer_text||'—'}</div></div>
-    <div class="field"><label>Ссылка</label><div style="font-size:14px">${c.offer_link||'—'}</div></div>
-    <div style="margin:8px 0">AI: ${c.use_ai?'✅':'❌'}</div>
-    ${c.ai_system_prompt?`<div class="field"><label>Промпт</label><div style="font-size:13px;color:var(--dim)">${c.ai_system_prompt}</div></div>`:''}
-  `);
-}
-
-// --- Leads ---
-async function loadLeads(){
-  try{
-    _leads = await api('/leads');
-    renderLeads();
-    document.querySelectorAll('#lead-tabs .tab').forEach(t=>{
-      t.onclick=()=>{
-        document.querySelectorAll('#lead-tabs .tab').forEach(x=>x.classList.remove('active'));
-        t.classList.add('active');
-        _leadFilter=t.dataset.stage;
-        renderLeads();
-      };
+    _lds=await G('/leads');
+    document.querySelectorAll('#ltabs .tab').forEach(t=>{
+      t.onclick=()=>{document.querySelectorAll('#ltabs .tab').forEach(x=>x.classList.remove('a'));
+        t.classList.add('a');_lf=t.dataset.s;rLed()};
     });
-  }catch(e){toast('Ошибка: '+e.message)}
+    rLed();
+  }catch(e){ts(e.message)}
+}
+function rLed(){
+  const f=_lf==='all'?_lds:_lds.filter(l=>l.stage===_lf);
+  Q('ll').innerHTML=f.length?f.map(l=>'<div class="cd li" onclick="mLead('+l.id+')">'+
+    '<div class="li-i" style="background:var(--acc-d)">💬</div>'+
+    '<div class="li-b"><div class="li-n">'+E(l.display_name||l.tg_username||'#'+l.tg_user_id)+'</div>'+
+    '<div class="li-s">'+E(l.account_label||l.account_phone)+' · '+l.message_count+' сообщ.</div></div>'+
+    lb(l.stage)+'</div>').join(''):'<div class="emp"><div class="emp-i">💬</div>Нет лидов</div>';
 }
 
-function renderLeads(){
-  const filtered=_leadFilter==='all'?_leads:_leads.filter(l=>l.stage===_leadFilter);
-  const el=document.getElementById('leads-list');
-  el.innerHTML=filtered.length
-    ? filtered.map(l=>`<div class="card list-item" onclick="showLeadDetail(${l.id})" style="cursor:pointer">
-        <div class="list-left">
-          <div class="list-name">${l.display_name||l.tg_username||'#'+l.tg_user_id}</div>
-          <div class="list-sub">${l.account_label||l.account_phone} · ${l.message_count} сообщ.</div>
-        </div>
-        ${stageBadge(l.stage)}
-      </div>`).join('')
-    : '<div class="empty"><div class="empty-icon">💬</div>Нет лидов</div>';
-}
-
-async function showLeadDetail(id){
+async function mLead(id){
   try{
-    const l=await api('/leads/'+id);
-    openModal(l.display_name||l.tg_username,`
-      <div style="margin-bottom:8px">${stageBadge(l.stage)} · ${l.message_count} сообщений</div>
-      <div style="font-size:12px;color:var(--dim);margin-bottom:12px">${l.account_label||l.account_phone}</div>
-      <div style="max-height:300px;overflow-y:auto;margin-bottom:12px" id="lead-messages">
-        ${(l.messages||[]).map(m=>`
-          <div style="margin-bottom:8px;text-align:${m.direction==='out'?'right':'left'}">
-            <div style="display:inline-block;max-width:85%;padding:8px 12px;border-radius:12px;font-size:13px;
-              background:${m.direction==='out'?'var(--accent)':'var(--border)'}">
-              ${m.text}
-            </div>
-            <div style="font-size:10px;color:var(--dim);margin-top:2px">${new Date(m.created_at).toLocaleTimeString('ru')}</div>
-          </div>
-        `).join('')}
-      </div>
-      <div style="display:flex;gap:8px">
-        <input id="lead-msg" style="flex:1;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text)" placeholder="Сообщение...">
-        <button class="btn btn-primary btn-sm" onclick="sendLeadMsg(${id})">➤</button>
-      </div>
-    `);
-    const mc=document.getElementById('lead-messages');
-    if(mc) mc.scrollTop=mc.scrollHeight;
-  }catch(e){toast('Ошибка: '+e.message)}
+    const l=await G('/leads/'+id);
+    om('<h3>'+E(l.display_name||l.tg_username||'Лид')+'</h3>'+
+      '<div style="margin-bottom:6px">'+lb(l.stage)+' · '+l.message_count+' сообщений</div>'+
+      '<div style="font-size:12px;color:var(--dim);margin-bottom:12px">'+E(l.account_label||l.account_phone)+'</div>'+
+      '<div class="ch" id="chb">'+
+      (l.messages||[]).map(m=>'<div class="bu '+(m.direction==='out'?'out':'in')+'">'+E(m.text)+
+        '<div class="bu-t">'+new Date(m.created_at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+'</div></div>').join('')+
+      '</div>'+
+      '<div class="chi"><input id="chi" placeholder="Сообщение..." onkeydown="if(event.key===\'Enter\')sMsg('+id+')">'+
+      '<button onclick="sMsg('+id+')">➤</button></div>');
+    const b=Q('chb');if(b)b.scrollTop=b.scrollHeight;
+  }catch(e){ts(e.message)}
 }
+async function sMsg(id){const i=Q('chi');if(!i||!i.value.trim())return;
+  try{await P('/leads/'+id+'/messages',{text:i.value});ts('Отправлено');mLead(id)}catch(e){ts(e.message)}}
 
-async function sendLeadMsg(id){
-  const inp=document.getElementById('lead-msg');
-  if(!inp.value.trim()) return;
+/* === SETTINGS === */
+async function lCfg(){
   try{
-    await api('/leads/'+id+'/messages',{method:'POST',body:JSON.stringify({text:inp.value})});
-    toast('Отправлено');
-    showLeadDetail(id);
-  }catch(e){toast('Ошибка: '+e.message)}
-}
-
-// --- Settings ---
-async function loadSettings(){
-  try{
-    const [tpl,flt] = await Promise.all([api('/templates'),api('/filters')]);
-    _templates=tpl;_filters=flt;
-    document.getElementById('templates-list').innerHTML = tpl.length
-      ? tpl.map(t=>`<div class="list-item">
-          <div class="list-left"><div class="list-name">${t.name}</div>
-          <div class="list-sub">${t.gender}, ${t.age}, ${t.city}</div></div>
-        </div>`).join('')
-      : '<div style="font-size:13px;color:var(--dim)">Нет шаблонов</div>';
-    document.getElementById('filters-list').innerHTML = flt.length
-      ? flt.map(f=>`<div class="list-item">
-          <div class="list-left"><div class="list-name">${f.name}</div>
-          <div class="list-sub">${f.min_age}-${f.max_age} лет, стоп: ${(f.skip_keywords||[]).join(', ')}</div></div>
-          <span class="badge ${f.is_active?'badge-green':'badge-dim'}">${f.is_active?'вкл':'выкл'}</span>
-        </div>`).join('')
-      : '<div style="font-size:13px;color:var(--dim)">Нет фильтров</div>';
+    const[tpl,flt]=await Promise.all([G('/templates'),G('/filters')]);
+    // Templates
+    Q('tl').innerHTML=tpl.length?tpl.map(t=>'<div class="cd li" onclick="mTpl('+t.id+')">'+
+      '<div class="li-i" style="background:var(--acc-d)">'+(t.gender==='female'?'♀':'♂')+'</div>'+
+      '<div class="li-b"><div class="li-n">'+E(t.name)+'</div>'+
+      '<div class="li-s">'+t.age+' лет · '+E(t.city||'—')+'</div></div>'+
+      '<span class="b '+(t.is_active?'bg':'bd')+'">'+(t.is_active?'вкл':'выкл')+'</span></div>').join('')
+      :'<div style="font-size:12px;color:var(--dim);padding:6px 0">Пусто</div>';
+    // Filters
+    Q('fl').innerHTML=flt.length?flt.map(f=>'<div class="cd li" onclick="mFlt('+f.id+')">'+
+      '<div class="li-i" style="background:#60a5fa12">🔍</div>'+
+      '<div class="li-b"><div class="li-n">'+E(f.name)+'</div>'+
+      '<div class="li-s">'+f.min_age+'-'+f.max_age+' · стоп: '+E((f.skip_keywords||[]).join(', ')||'нет')+'</div></div>'+
+      '<span class="b '+(f.is_active?'bg':'bd')+'">'+(f.is_active?'вкл':'выкл')+'</span></div>').join('')
+      :'<div style="font-size:12px;color:var(--dim);padding:6px 0">Пусто</div>';
     // Anti-shadow
     try{
-      const as=await api('/settings/anti-shadow');
-      document.getElementById('antishadow-cfg').innerHTML=`
-        <div class="list-item"><div class="list-left"><div class="list-name">Макс лайков/день</div></div><div>${as.max_likes_per_day||'—'}</div></div>
-        <div class="list-item"><div class="list-left"><div class="list-name">Пауза (сек)</div></div><div>${as.pause_between_likes||'—'}</div></div>
-      `;
-    }catch(_){document.getElementById('antishadow-cfg').innerHTML='<div style="font-size:13px;color:var(--dim)">Не настроено</div>'}
-  }catch(e){toast('Ошибка: '+e.message)}
+      const as=await G('/settings/anti-shadow');
+      Q('asc').innerHTML=
+        '<div class="sr"><span class="k">Лайков/час</span><span>'+(as.max_likes_per_hour||'—')+'</span></div>'+
+        '<div class="sr"><span class="k">Лайков/день</span><span>'+(as.max_likes_per_day||'—')+'</span></div>'+
+        '<div class="sr"><span class="k">Входящих/час</span><span>'+(as.max_incoming_per_hour||'—')+'</span></div>'+
+        '<div class="sr"><span class="k">Пауза свайп</span><span>'+(as.swipe_delay_min_sec||'—')+'–'+(as.swipe_delay_max_sec||'—')+'с</span></div>'+
+        '<div class="sr"><span class="k">Часы</span><span>'+(as.daily_active_hours||'—')+'</span></div>'+
+        '<div class="prs">'+
+        '<div class="pr'+(as._preset==='safe'?' a':'')+'" onclick="asPreset(\'safe\')">🛡 Safe</div>'+
+        '<div class="pr'+(as._preset==='balanced'?' a':'')+'" onclick="asPreset(\'balanced\')">⚖ Balanced</div>'+
+        '<div class="pr'+(as._preset==='aggressive'?' a':'')+'" onclick="asPreset(\'aggressive\')">🔥 Aggressive</div></div>';
+    }catch(_){Q('asc').innerHTML='<div style="font-size:12px;color:var(--dim)">Не настроено</div>'}
+    // Logs
+    try{
+      const logs=await G('/logs?limit=15');
+      Q('lg').innerHTML=logs.length?logs.map(l=>'<div style="padding:5px 0;border-bottom:1px solid var(--bd);font-size:11px">'+
+        '<span style="color:'+(l.level==='error'?'var(--r)':l.level==='warning'?'var(--o)':'var(--dim)')+'">'+l.level+'</span> '+
+        '<span style="color:var(--dim)">'+new Date(l.created_at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+'</span> '+
+        E((l.message||'').substring(0,80))+'</div>').join(''):'<div style="font-size:12px;color:var(--dim);padding:6px 0">Пусто</div>';
+    }catch(_){Q('lg').innerHTML=''}
+  }catch(e){ts(e.message)}
 }
 
-function showAddTemplate(){
-  openModal('Новый шаблон',`
-    <div class="field"><label>Имя</label><input id="tpl-name"></div>
-    <div class="field"><label>Пол</label><select id="tpl-gender"><option value="female">Женский</option><option value="male">Мужской</option></select></div>
-    <div class="field"><label>Возраст</label><input id="tpl-age" type="number" value="23"></div>
-    <div class="field"><label>Город</label><input id="tpl-city" value="Москва"></div>
-    <div class="field"><label>Био</label><textarea id="tpl-bio"></textarea></div>
-    <button class="btn btn-primary" onclick="doCreateTemplate()">Создать</button>
-  `);
+async function asPreset(p){
+  const presets={
+    safe:{max_likes_per_hour:8,max_likes_per_day:60,max_incoming_per_hour:5,
+      swipe_delay_min_sec:8,swipe_delay_max_sec:20,session_break_min_sec:600,session_break_max_sec:1800,daily_active_hours:6},
+    balanced:{max_likes_per_hour:15,max_likes_per_day:120,max_incoming_per_hour:10,
+      swipe_delay_min_sec:4,swipe_delay_max_sec:12,session_break_min_sec:300,session_break_max_sec:900,daily_active_hours:10},
+    aggressive:{max_likes_per_hour:25,max_likes_per_day:200,max_incoming_per_hour:20,
+      swipe_delay_min_sec:2,swipe_delay_max_sec:6,session_break_min_sec:120,session_break_max_sec:600,daily_active_hours:16}
+  };
+  try{await PU('/settings/anti-shadow',{...presets[p],_preset:p});ts('Пресет: '+p);lCfg()}catch(e){ts(e.message)}
 }
 
-async function doCreateTemplate(){
+/* Templates */
+function mAddTpl(){
+  om('<h3>Новый шаблон</h3>'+
+    '<div class="f"><label>Имя</label><input id="nt-n"></div>'+
+    '<div class="f"><label>Пол</label><select id="nt-g"><option value="female">Женский</option><option value="male">Мужской</option></select></div>'+
+    '<div class="f"><label>Возраст</label><input id="nt-a" type="number" value="23"></div>'+
+    '<div class="f"><label>Город</label><input id="nt-c" value="Москва"></div>'+
+    '<div class="f"><label>Био</label><textarea id="nt-b"></textarea></div>'+
+    '<button class="bt bp" onclick="crTpl()">Создать</button>');
+}
+async function crTpl(){try{await P('/templates',{name:Q('nt-n').value,gender:Q('nt-g').value,
+  age:+Q('nt-a').value,city:Q('nt-c').value,bio:Q('nt-b').value,
+  looking_for:Q('nt-g').value==='female'?'male':'female'});cm();ts('Создан');lCfg()}catch(e){ts(e.message)}}
+
+async function mTpl(id){
   try{
-    await api('/templates',{method:'POST',body:JSON.stringify({
-      name:document.getElementById('tpl-name').value,
-      gender:document.getElementById('tpl-gender').value,
-      age:parseInt(document.getElementById('tpl-age').value),
-      city:document.getElementById('tpl-city').value,
-      bio:document.getElementById('tpl-bio').value,
-      looking_for:document.getElementById('tpl-gender').value==='female'?'male':'female'
-    })});
-    closeModal();toast('Шаблон создан');loadSettings();
-  }catch(e){toast('Ошибка: '+e.message)}
+    const tpls=await G('/templates');const t=tpls.find(x=>x.id===id);if(!t)return;
+    om('<h3>'+E(t.name)+'</h3>'+
+      '<div class="sr"><span class="k">Пол</span><span>'+(t.gender==='female'?'♀ Жен':'♂ Муж')+'</span></div>'+
+      '<div class="sr"><span class="k">Возраст</span><span>'+t.age+'</span></div>'+
+      '<div class="sr"><span class="k">Город</span><span>'+E(t.city||'—')+'</span></div>'+
+      '<div class="sr"><span class="k">Ищет</span><span>'+(t.looking_for==='male'?'мужчин':'женщин')+'</span></div>'+
+      '<div class="sr"><span class="k">Фото</span><span>'+((t.photos||[]).length)+' шт.</span></div>'+
+      '<div class="cl" style="margin-top:10px">Био</div>'+
+      '<div class="cd" style="font-size:12px">'+E(t.bio||'—')+'</div>'+
+      '<div class="brow" style="margin-top:12px">'+
+      '<button class="bt bs" onclick="tgTpl('+id+','+(!t.is_active)+')">'+(t.is_active?'⏸ Выкл':'▶ Вкл')+'</button>'+
+      '<button class="bt bx" onclick="dTpl('+id+')">🗑</button></div>');
+  }catch(e){ts(e.message)}
 }
+async function tgTpl(id,v){try{await PA('/templates/'+id,{is_active:v});ts('✓');cm();lCfg()}catch(e){ts(e.message)}}
+async function dTpl(id){if(!confirm('Удалить?'))return;try{await D('/templates/'+id);ts('Удалено');cm();lCfg()}catch(e){ts(e.message)}}
 
-// --- Modal ---
-function openModal(title,html){
-  document.getElementById('modal-content').innerHTML=`
-    <div class="modal-header"><h3>${title}</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
-    ${html}`;
-  document.getElementById('modal-bg').classList.add('show');
+/* Filters */
+function mAddFlt(){
+  om('<h3>Новый фильтр</h3>'+
+    '<div class="f"><label>Название</label><input id="nf-n"></div>'+
+    '<div class="f"><label>Мин. возраст</label><input id="nf-mn" type="number" value="18"></div>'+
+    '<div class="f"><label>Макс. возраст</label><input id="nf-mx" type="number" value="35"></div>'+
+    '<div class="f"><label>Города (через запятую)</label><input id="nf-ct"></div>'+
+    '<div class="f"><label>Стоп-слова (через запятую)</label><input id="nf-kw"></div>'+
+    '<div class="tg-r"><span>Только с фото</span><div class="tg on" id="nf-ph" onclick="this.classList.toggle(\'on\')"></div></div>'+
+    '<button class="bt bp" onclick="crFlt()">Создать</button>');
 }
-function closeModal(){document.getElementById('modal-bg').classList.remove('show')}
+async function crFlt(){try{
+  const ct=Q('nf-ct').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const kw=Q('nf-kw').value.split(',').map(s=>s.trim()).filter(Boolean);
+  await P('/filters',{name:Q('nf-n').value,min_age:+Q('nf-mn').value,max_age:+Q('nf-mx').value,
+    cities:ct,skip_keywords:kw,require_photo:Q('nf-ph').classList.contains('on')});
+  cm();ts('Создан');lCfg()}catch(e){ts(e.message)}}
 
-// --- Init ---
-loadDashboard();
+async function mFlt(id){
+  try{
+    const flts=await G('/filters');const f=flts.find(x=>x.id===id);if(!f)return;
+    om('<h3>'+E(f.name)+'</h3>'+
+      '<div class="sr"><span class="k">Возраст</span><span>'+f.min_age+'–'+f.max_age+'</span></div>'+
+      '<div class="sr"><span class="k">Города</span><span>'+E((f.cities||[]).join(', ')||'любой')+'</span></div>'+
+      '<div class="sr"><span class="k">Стоп-слова</span><span>'+E((f.skip_keywords||[]).join(', ')||'нет')+'</span></div>'+
+      '<div class="sr"><span class="k">Фото</span><span>'+(f.require_photo?'✅':'—')+'</span></div>'+
+      '<div class="brow" style="margin-top:12px">'+
+      '<button class="bt bs" onclick="tgFlt('+id+','+(!f.is_active)+')">'+(f.is_active?'⏸ Выкл':'▶ Вкл')+'</button>'+
+      '<button class="bt bx" onclick="dFlt('+id+')">🗑</button></div>');
+  }catch(e){ts(e.message)}
+}
+async function tgFlt(id,v){try{await PA('/filters/'+id,{is_active:v});ts('✓');cm();lCfg()}catch(e){ts(e.message)}}
+async function dFlt(id){if(!confirm('Удалить?'))return;try{await D('/filters/'+id);ts('Удалено');cm();lCfg()}catch(e){ts(e.message)}}
 </script>
 </body>
 </html>
