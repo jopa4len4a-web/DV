@@ -56,16 +56,33 @@ async def seed_defaults() -> None:
             )
         tr = await db.execute(select(ProfileTemplate).limit(1))
         if not tr.scalar_one_or_none():
-            db.add(
-                ProfileTemplate(
-                    name="Аня",
-                    age=23,
-                    city="Москва",
-                    bio="Люблю путешествия и хороший кофе ☕",
-                    gender="female",
-                    looking_for="male",
-                )
-            )
+            templates = [
+                ProfileTemplate(name="Аня", age=22, city="Москва",
+                    bio="Дизайнер интерьеров 🎨 Люблю кофейни, выставки и долгие прогулки. Ищу человека для тёплых вечеров",
+                    gender="female", looking_for="male"),
+                ProfileTemplate(name="Даша", age=24, city="Санкт-Петербург",
+                    bio="Маркетолог, бегаю по утрам 🏃‍♀️ Обожаю азиатскую кухню и настолки. Не пишу первая, но отвечаю охотно",
+                    gender="female", looking_for="male"),
+                ProfileTemplate(name="Кристина", age=21, city="Казань",
+                    bio="Студентка медицинского 💊 Рисую в свободное время, слушаю инди. Ценю юмор и честность",
+                    gender="female", looking_for="male"),
+                ProfileTemplate(name="Вика", age=25, city="Екатеринбург",
+                    bio="HR в IT-компании. Йога, книги, путешествия ✈️ Ищу кого-то с кем можно поговорить обо всём",
+                    gender="female", looking_for="male"),
+                ProfileTemplate(name="Алина", age=23, city="Новосибирск",
+                    bio="Фотограф 📸 Снимаю портреты и городские закаты. Люблю винил и крафтовый кофе",
+                    gender="female", looking_for="male"),
+                ProfileTemplate(name="Полина", age=20, city="Краснодар",
+                    bio="Учусь на журналиста ✍️ Веду блог о еде, обожаю готовить. Мечтаю объехать всю Азию",
+                    gender="female", looking_for="male"),
+                ProfileTemplate(name="Марина", age=26, city="Ростов-на-Дону",
+                    bio="Юрист днём, танцую сальсу вечером 💃 Ищу партнёра по танцам и по жизни",
+                    gender="female", looking_for="male"),
+                ProfileTemplate(name="Ева", age=22, city="Москва",
+                    bio="Работаю в кофейне, учу японский 🇯🇵 Люблю аниме, рамен и дождливые вечера дома",
+                    gender="female", looking_for="male"),
+            ]
+            db.add_all(templates)
         await db.commit()
 
 

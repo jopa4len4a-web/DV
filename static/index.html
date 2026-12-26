@@ -4,171 +4,228 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>CharmFlow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
-  --bg:#0d0d0f;--sf:#151518;--sf2:#1c1c21;--bd:#27272e;
-  --tx:#e8e8ef;--dim:#6b6b7b;--acc:#7c6cf0;--acc-d:#7c6cf022;
-  --g:#2dd4a0;--r:#f87171;--o:#fbbf24;--bl:#60a5fa;
-  --rad:14px;--navh:58px;
+  --bg:#08080c;--sf:#111117;--sf2:#191920;--sf3:#222230;
+  --bd:#2a2a38;--bd2:#35354a;
+  --tx:#eeeef5;--tx2:#c8c8d8;--dim:#6e6e88;
+  --p:#8b5cf6;--p2:#a78bfa;--p-g:linear-gradient(135deg,#8b5cf6,#6366f1);
+  --p-soft:#8b5cf620;--p-med:#8b5cf640;
+  --g:#34d399;--g-soft:#34d39920;
+  --r:#f87171;--r-soft:#f8717118;
+  --o:#fbbf24;--o-soft:#fbbf2418;
+  --bl:#60a5fa;--bl-soft:#60a5fa18;
+  --cyan:#22d3ee;
+  --rad:16px;--rad-sm:12px;--navh:64px;
+  --glass:rgba(17,17,23,.72);--blur:blur(20px);
 }
-body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg);color:var(--tx);
-  min-height:100vh;padding-bottom:calc(var(--navh)+env(safe-area-inset-bottom)+10px);
-  overflow-x:hidden;font-size:14px;line-height:1.4}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--tx);
+  min-height:100dvh;padding-bottom:calc(var(--navh)+env(safe-area-inset-bottom)+16px);
+  overflow-x:hidden;font-size:14px;line-height:1.5;
+  background-image:radial-gradient(ellipse 80% 50% at 50% -20%,#8b5cf612,transparent)}
 
-/* Auth */
+/* === SCROLLBAR === */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bd);border-radius:4px}
+
+/* === AUTH === */
 #auth{display:flex;flex-direction:column;align-items:center;justify-content:center;
-  min-height:100vh;padding:24px;text-align:center}
-#auth .logo{font-size:52px;margin-bottom:14px;filter:drop-shadow(0 0 20px #7c6cf055)}
-#auth h1{font-size:24px;font-weight:800;margin-bottom:6px;
-  background:linear-gradient(135deg,var(--acc),var(--bl));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-#auth p{color:var(--dim);font-size:13px;max-width:260px;margin-bottom:16px}
-#auth-err{color:var(--r);font-size:12px;margin-top:8px;min-height:16px}
-#auth-form{width:100%;max-width:300px}
-#auth-form .f{margin-bottom:10px;text-align:left}
-#auth-form .f label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px;font-weight:500}
-#auth-form .f input{width:100%;padding:11px 14px;background:var(--sf);border:1px solid var(--bd);
-  border-radius:12px;color:var(--tx);font-size:15px;outline:none}
-#auth-form .f input:focus{border-color:var(--acc)}
-#auth-form .bt{margin-top:6px}
-#auth-sub{font-size:11px;color:var(--dim);margin-top:10px}
+  min-height:100dvh;padding:24px;text-align:center;position:relative;overflow:hidden}
+#auth::before{content:'';position:absolute;width:300px;height:300px;
+  background:radial-gradient(circle,#8b5cf625,transparent 70%);top:-80px;left:-80px;
+  animation:glow 8s ease-in-out infinite alternate}
+#auth::after{content:'';position:absolute;width:250px;height:250px;
+  background:radial-gradient(circle,#6366f120,transparent 70%);bottom:-60px;right:-60px;
+  animation:glow 8s ease-in-out infinite alternate-reverse}
+@keyframes glow{0%{transform:scale(1) translate(0,0)}100%{transform:scale(1.3) translate(20px,15px)}}
+.auth-logo{width:72px;height:72px;border-radius:22px;
+  background:var(--p-g);display:flex;align-items:center;justify-content:center;
+  font-size:34px;margin-bottom:20px;box-shadow:0 8px 32px #8b5cf640;position:relative;z-index:1}
+#auth h1{font-size:28px;font-weight:900;letter-spacing:-.5px;margin-bottom:4px;
+  background:linear-gradient(135deg,#fff,var(--p2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  position:relative;z-index:1}
+#auth p{color:var(--dim);font-size:13px;max-width:280px;margin-bottom:20px;position:relative;z-index:1}
+#auth-err{color:var(--r);font-size:12px;margin-top:8px;min-height:16px;position:relative;z-index:1}
+#auth-form{width:100%;max-width:320px;position:relative;z-index:1}
+#auth-form .f{margin-bottom:12px;text-align:left}
+#auth-form .f label{display:block;font-size:11px;color:var(--dim);margin-bottom:5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+#auth-form .f input{width:100%;padding:13px 16px;background:var(--sf);border:1px solid var(--bd);
+  border-radius:var(--rad-sm);color:var(--tx);font-size:15px;outline:none;transition:.2s;font-family:inherit}
+#auth-form .f input:focus{border-color:var(--p);box-shadow:0 0 0 3px var(--p-soft)}
+#auth-form .bt{margin-top:8px}
+#auth-sub{font-size:11px;color:var(--dim);margin-top:12px;position:relative;z-index:1}
 
-/* Pages */
-.pg{display:none;padding:14px 12px 0;animation:fi .2s ease}
+/* === PAGES === */
+.pg{display:none;padding:16px 14px 0;animation:fi .3s cubic-bezier(.16,1,.3,1)}
 .pg.on{display:block}
-@keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-.pg-t{font-size:20px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
-.add-b{width:34px;height:34px;border-radius:50%;background:var(--acc);border:none;color:#fff;
-  font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pg-t{font-size:22px;font-weight:800;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;
+  letter-spacing:-.3px}
+.add-b{width:38px;height:38px;border-radius:12px;background:var(--p-g);border:none;color:#fff;
+  font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 16px #8b5cf640;transition:.15s}
+.add-b:active{transform:scale(.92)}
 
-/* Nav */
-.nav{position:fixed;bottom:0;left:0;right:0;height:var(--navh);background:var(--sf);
-  border-top:1px solid var(--bd);display:none;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+/* === NAV === */
+.nav{position:fixed;bottom:0;left:0;right:0;height:var(--navh);
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+  border-top:1px solid #ffffff08;display:none;z-index:100;
+  padding-bottom:env(safe-area-inset-bottom)}
 .nav.on{display:flex}
 .nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:2px;background:none;border:none;color:var(--dim);font-size:10px;cursor:pointer;position:relative}
-.nav button.a{color:var(--acc)}
-.nav button.a::before{content:'';position:absolute;top:-1px;left:28%;right:28%;
-  height:2px;background:var(--acc);border-radius:0 0 2px 2px}
-.nav svg{width:20px;height:20px}
+  gap:3px;background:none;border:none;color:var(--dim);font-size:10px;font-weight:500;
+  cursor:pointer;position:relative;transition:.15s;font-family:inherit}
+.nav button.a{color:var(--p2)}
+.nav button.a svg{filter:drop-shadow(0 0 6px #8b5cf680)}
+.nav svg{width:22px;height:22px;transition:.15s}
 
-/* Card */
+/* === CARD === */
 .cd{background:var(--sf);border:1px solid var(--bd);border-radius:var(--rad);
-  padding:12px;margin-bottom:8px}
-.cd:active{transform:scale(.985);transition:.1s}
-.cl{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+  padding:14px;margin-bottom:10px;transition:.15s}
+.cd:active{transform:scale(.985)}
+.cd-glass{background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+.cl{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin-bottom:10px}
 
-/* Metrics */
-.met{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:12px}
-.m{background:var(--sf);border:1px solid var(--bd);border-radius:var(--rad);padding:12px 8px;text-align:center}
-.m .v{font-size:24px;font-weight:800;background:linear-gradient(135deg,var(--acc),var(--bl));
-  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.m .l{font-size:10px;color:var(--dim);margin-top:2px}
+/* === HERO CARD === */
+.hero{background:linear-gradient(135deg,#1a1a2e,#16162a);border:1px solid #8b5cf618;
+  border-radius:20px;padding:18px;margin-bottom:14px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:-40px;right:-40px;width:120px;height:120px;
+  background:radial-gradient(circle,#8b5cf615,transparent);border-radius:50%}
+.hero-row{display:flex;align-items:center;gap:12px}
+.hero-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;position:relative}
+.hero-dot.on{background:var(--g);box-shadow:0 0 12px var(--g),0 0 4px var(--g)}
+.hero-dot.off{background:var(--r);box-shadow:0 0 8px #f8717140}
+.hero-dot.on::after{content:'';position:absolute;inset:-4px;border-radius:50%;
+  border:2px solid #34d39940;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:0}}
+.hero-info{flex:1}
+.hero-title{font-size:15px;font-weight:700}
+.hero-sub{font-size:12px;color:var(--dim);margin-top:1px}
 
-/* Worker */
-.wb{background:var(--sf);border:1px solid var(--bd);border-radius:var(--rad);
-  padding:10px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px}
-.wd{width:9px;height:9px;border-radius:50%;flex-shrink:0}
-.wd.on{background:var(--g);box-shadow:0 0 8px var(--g)}
-.wd.off{background:var(--r)}
-.wi{flex:1;font-size:13px}
-.wi small{color:var(--dim);display:block;font-size:11px}
+/* === METRICS === */
+.met{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
+.m{background:var(--sf);border:1px solid var(--bd);border-radius:var(--rad);padding:14px 10px;text-align:center;
+  position:relative;overflow:hidden}
+.m::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:var(--p-g);opacity:.5;border-radius:2px 2px 0 0}
+.m .v{font-size:28px;font-weight:900;letter-spacing:-1px;
+  background:linear-gradient(135deg,#fff,var(--p2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.m .l{font-size:10px;color:var(--dim);margin-top:3px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
 
-/* Badge */
-.b{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
-.bg{background:#2dd4a018;color:var(--g)}.br{background:#f8717118;color:var(--r)}
-.bo{background:#fbbf2418;color:var(--o)}.bb{background:#60a5fa18;color:var(--bl)}
-.ba{background:var(--acc-d);color:var(--acc)}.bd{background:#6b6b7b18;color:var(--dim)}
+/* === BADGE === */
+.b{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.bg{background:var(--g-soft);color:var(--g)}.br{background:var(--r-soft);color:var(--r)}
+.bo{background:var(--o-soft);color:var(--o)}.bb{background:var(--bl-soft);color:var(--bl)}
+.ba{background:var(--p-soft);color:var(--p2)}.bd{background:#6b6b7b15;color:var(--dim)}
 
-/* List item */
-.li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd);cursor:pointer}
+/* === LIST ITEM === */
+.li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff06;cursor:pointer}
 .li:last-child{border-bottom:none}
-.li-i{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;
-  justify-content:center;font-size:15px;flex-shrink:0}
+.li-i{width:40px;height:40px;border-radius:var(--rad-sm);display:flex;align-items:center;
+  justify-content:center;font-size:17px;flex-shrink:0;background:var(--sf2)}
 .li-b{flex:1;min-width:0}
 .li-n{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.li-s{font-size:12px;color:var(--dim);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-s{font-size:12px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* Buttons */
-.bt{display:flex;align-items:center;justify-content:center;gap:5px;padding:11px 16px;
-  border-radius:var(--rad);font-size:14px;font-weight:600;border:none;cursor:pointer;width:100%}
-.bt:active{transform:scale(.97);transition:.1s}
-.bp{background:var(--acc);color:#fff}.bs{background:var(--sf2);color:var(--tx);border:1px solid var(--bd)}
-.bx{background:#f8717118;color:var(--r)}.bsm{padding:7px 13px;font-size:12px;width:auto;border-radius:10px}
-.brow{display:flex;gap:7px}.brow .bt{flex:1}
+/* === BUTTONS === */
+.bt{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 18px;
+  border-radius:var(--rad-sm);font-size:14px;font-weight:600;border:none;cursor:pointer;width:100%;
+  font-family:inherit;transition:.15s}
+.bt:active{transform:scale(.97)}
+.bp{background:var(--p-g);color:#fff;box-shadow:0 4px 16px #8b5cf630}
+.bs{background:var(--sf2);color:var(--tx);border:1px solid var(--bd)}
+.bx{background:var(--r-soft);color:var(--r)}
+.bsm{padding:8px 14px;font-size:12px;width:auto;border-radius:10px}
+.brow{display:flex;gap:8px}.brow .bt{flex:1}
 
-/* Forms */
-.f{margin-bottom:12px}
-.f label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px;font-weight:500}
-.f input,.f textarea,.f select{width:100%;padding:10px 12px;background:var(--bg);
-  border:1px solid var(--bd);border-radius:10px;color:var(--tx);font-size:14px;
-  font-family:inherit;outline:none}
-.f input:focus,.f textarea:focus{border-color:var(--acc)}
-.f textarea{resize:vertical;min-height:70px}
+/* === FORMS === */
+.f{margin-bottom:14px}
+.f label{display:block;font-size:11px;color:var(--dim);margin-bottom:5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.f input,.f textarea,.f select{width:100%;padding:12px 14px;background:var(--sf);
+  border:1px solid var(--bd);border-radius:var(--rad-sm);color:var(--tx);font-size:14px;
+  font-family:inherit;outline:none;transition:.2s}
+.f input:focus,.f textarea:focus,.f select:focus{border-color:var(--p);box-shadow:0 0 0 3px var(--p-soft)}
+.f textarea{resize:vertical;min-height:80px}
 
-/* Toggle */
-.tg-r{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
-.tg{width:44px;height:24px;background:var(--bd);border-radius:12px;position:relative;
-  cursor:pointer;flex-shrink:0}
-.tg.on{background:var(--acc)}
-.tg::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;
-  background:#fff;border-radius:50%;transition:.2s}
-.tg.on::after{left:22px}
+/* === TOGGLE === */
+.tg-r{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+.tg{width:48px;height:26px;background:var(--bd);border-radius:13px;position:relative;
+  cursor:pointer;flex-shrink:0;transition:.25s}
+.tg.on{background:var(--p)}
+.tg::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;
+  background:#fff;border-radius:50%;transition:.25s cubic-bezier(.16,1,.3,1);
+  box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.tg.on::after{left:25px}
 
-/* Modal */
-.mw{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;display:none;
-  align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+/* === MODAL === */
+.mw{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:none;
+  align-items:flex-end;justify-content:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .mw.sh{display:flex}
-.mo{background:var(--sf);border-radius:18px 18px 0 0;width:100%;max-width:500px;
-  max-height:88vh;overflow-y:auto;padding:18px 14px calc(14px+env(safe-area-inset-bottom));
-  animation:su .3s cubic-bezier(.16,1,.3,1)}
+.mo{background:var(--sf);border:1px solid var(--bd);border-radius:22px 22px 0 0;width:100%;max-width:500px;
+  max-height:88vh;overflow-y:auto;padding:20px 16px calc(16px+env(safe-area-inset-bottom));
+  animation:su .35s cubic-bezier(.16,1,.3,1)}
 @keyframes su{from{transform:translateY(100%)}to{transform:none}}
-.mo-bar{width:34px;height:4px;background:var(--bd);border-radius:2px;margin:0 auto 14px}
-.mo h3{font-size:17px;font-weight:700;margin-bottom:14px}
+.mo-bar{width:36px;height:4px;background:var(--bd2);border-radius:2px;margin:0 auto 16px}
+.mo h3{font-size:18px;font-weight:800;margin-bottom:16px;letter-spacing:-.3px}
 
-/* Chat */
-.ch{max-height:300px;overflow-y:auto;margin-bottom:10px}
-.bu{max-width:80%;padding:9px 13px;border-radius:16px;font-size:13px;margin-bottom:5px;
-  line-height:1.35;word-break:break-word}
-.bu.out{background:var(--acc);margin-left:auto;border-bottom-right-radius:4px}
+/* === CHAT === */
+.ch{max-height:320px;overflow-y:auto;margin-bottom:12px;padding:4px}
+.bu{max-width:78%;padding:10px 14px;border-radius:18px;font-size:13px;margin-bottom:6px;
+  line-height:1.4;word-break:break-word}
+.bu.out{background:var(--p);color:#fff;margin-left:auto;border-bottom-right-radius:4px;
+  box-shadow:0 2px 8px #8b5cf630}
 .bu.in{background:var(--sf2);border-bottom-left-radius:4px}
-.bu-t{font-size:10px;color:var(--dim);margin-top:1px}
-.chi{display:flex;gap:7px}
-.chi input{flex:1;padding:10px 13px;background:var(--bg);border:1px solid var(--bd);
-  border-radius:22px;color:var(--tx);font-size:14px;outline:none}
-.chi button{width:40px;height:40px;border-radius:50%;background:var(--acc);
-  border:none;color:#fff;font-size:17px;cursor:pointer;flex-shrink:0}
+.bu-t{font-size:10px;opacity:.5;margin-top:2px}
+.chi{display:flex;gap:8px}
+.chi input{flex:1;padding:12px 16px;background:var(--sf);border:1px solid var(--bd);
+  border-radius:24px;color:var(--tx);font-size:14px;outline:none;font-family:inherit;transition:.2s}
+.chi input:focus{border-color:var(--p);box-shadow:0 0 0 3px var(--p-soft)}
+.chi button{width:44px;height:44px;border-radius:50%;background:var(--p-g);
+  border:none;color:#fff;font-size:17px;cursor:pointer;flex-shrink:0;
+  box-shadow:0 2px 8px #8b5cf630;transition:.15s}
+.chi button:active{transform:scale(.92)}
 
-/* Toast */
-.tt{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-60px);
-  background:var(--sf);border:1px solid var(--bd);border-radius:12px;
-  padding:9px 18px;font-size:13px;z-index:300;transition:.3s cubic-bezier(.16,1,.3,1);
-  box-shadow:0 6px 20px rgba(0,0,0,.3)}
+/* === TOAST === */
+.tt{position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-70px);
+  background:var(--sf);border:1px solid var(--bd);border-radius:var(--rad);
+  padding:10px 20px;font-size:13px;font-weight:500;z-index:300;
+  transition:.35s cubic-bezier(.16,1,.3,1);
+  box-shadow:0 8px 32px rgba(0,0,0,.4);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
 .tt.sh{transform:translateX(-50%) translateY(0)}
 
-/* Empty */
-.emp{text-align:center;padding:40px 16px;color:var(--dim)}
-.emp-i{font-size:40px;margin-bottom:8px;filter:grayscale(.4)}
+/* === EMPTY === */
+.emp{text-align:center;padding:48px 20px;color:var(--dim)}
+.emp-i{font-size:44px;margin-bottom:10px;filter:grayscale(.3) brightness(.8)}
+.emp-t{font-size:13px;margin-top:4px}
 
-/* Tabs */
-.tabs{display:flex;gap:5px;margin-bottom:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+/* === TABS === */
+.tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;-webkit-overflow-scrolling:touch;
   scrollbar-width:none;padding-bottom:2px}
 .tabs::-webkit-scrollbar{display:none}
-.tab{padding:6px 14px;border-radius:18px;font-size:12px;font-weight:600;white-space:nowrap;
-  cursor:pointer;background:var(--sf2);color:var(--dim);border:1px solid var(--bd)}
-.tab.a{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tab{padding:7px 16px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;
+  cursor:pointer;background:var(--sf2);color:var(--dim);border:1px solid var(--bd);transition:.15s}
+.tab.a{background:var(--p);color:#fff;border-color:var(--p);box-shadow:0 2px 8px #8b5cf630}
 
-/* Stat row */
-.sr{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px}
+/* === STAT ROW === */
+.sr{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #ffffff06;font-size:13px}
 .sr:last-child{border-bottom:none}
 .sr .k{color:var(--dim)}
 
-/* Presets */
-.prs{display:flex;gap:7px;margin-top:10px}
-.pr{flex:1;padding:9px;border-radius:11px;text-align:center;font-size:11px;font-weight:600;
-  background:var(--sf2);border:2px solid var(--bd);cursor:pointer}
-.pr.a{border-color:var(--acc);background:var(--acc-d)}
+/* === PRESETS === */
+.prs{display:flex;gap:8px;margin-top:12px}
+.pr{flex:1;padding:10px;border-radius:var(--rad-sm);text-align:center;font-size:11px;font-weight:700;
+  background:var(--sf2);border:2px solid var(--bd);cursor:pointer;transition:.15s;text-transform:uppercase;letter-spacing:.5px}
+.pr.a{border-color:var(--p);background:var(--p-soft);color:var(--p2)}
+.pr:active{transform:scale(.96)}
+
+/* === SECTION DIVIDER === */
+.sec{display:flex;align-items:center;justify-content:space-between;margin-top:18px;margin-bottom:10px}
+.sec .cl{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -176,7 +233,7 @@ body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg
 
 <!-- AUTH -->
 <div id="auth">
-  <div class="logo">💎</div>
+  <div class="auth-logo">💎</div>
   <h1>CharmFlow</h1>
   <p id="auth-desc">Загрузка...</p>
   <div id="auth-form"></div>
@@ -186,7 +243,8 @@ body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg
 
 <!-- DASHBOARD -->
 <div id="p-dash" class="pg">
-  <div id="wb" class="wb"></div>
+  <div class="pg-t">Обзор</div>
+  <div id="wb" class="hero"></div>
   <div class="met" id="met"></div>
   <div class="cl">Аккаунты</div>
   <div id="da"></div>
@@ -222,35 +280,39 @@ body{font-family:-apple-system,'SF Pro',system-ui,sans-serif;background:var(--bg
   <div class="pg-t">Настройки</div>
   <div class="cl">Анти-шадоубан</div>
   <div class="cd" id="asc"></div>
-  <div class="cl" style="margin-top:14px">Шаблоны <button class="bsm bs" onclick="mAddTpl()" style="float:right;margin-top:-4px">+ Шаблон</button></div>
+
+  <div class="sec"><div class="cl">Анкеты</div><button class="bsm bs" onclick="mAddTpl()">+ Анкета</button></div>
   <div id="tl"></div>
-  <div class="cl" style="margin-top:14px">Фильтры <button class="bsm bs" onclick="mAddFlt()" style="float:right;margin-top:-4px">+ Фильтр</button></div>
+
+  <div class="sec"><div class="cl">Фильтры</div><button class="bsm bs" onclick="mAddFlt()">+ Фильтр</button></div>
   <div id="fl"></div>
-  <div class="cl" style="margin-top:14px">Журнал</div>
+
+  <div class="sec"><div class="cl">Журнал</div></div>
   <div id="lg"></div>
-  <button class="bt bx" style="margin-top:20px" onclick="doLogout()">Выйти</button>
+
+  <button class="bt bx" style="margin-top:24px" onclick="doLogout()">Выйти</button>
 </div>
 
 <!-- NAV -->
 <div class="nav" id="nav">
   <button class="a" data-p="dash" onclick="go(this)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
     Обзор
   </button>
   <button data-p="acc" onclick="go(this)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4-4v2"/><circle cx="12" cy="7" r="4"/></svg>
     Аккаунты
   </button>
   <button data-p="cmp" onclick="go(this)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
     Кампании
   </button>
   <button data-p="led" onclick="go(this)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z"/></svg>
     Лиды
   </button>
   <button data-p="cfg" onclick="go(this)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
     Ещё
   </button>
 </div>
@@ -274,14 +336,14 @@ async function PA(p,b){const r=await fetch(A+p,{method:'PATCH',headers:{'Content
 async function D(p){const r=await fetch(A+p,{method:'DELETE',credentials:'include'});if(r.status===401){showAuth();throw new Error('auth')}if(!r.ok)throw new Error(r.status);return r.json()}
 async function PU(p,b){const r=await fetch(A+p,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),credentials:'include'});if(r.status===401){showAuth();throw new Error('auth')}if(!r.ok)throw new Error(r.status);return r.json()}
 
-function ts(m,ms){const t=Q('tt');t.textContent=m;t.classList.add('sh');setTimeout(()=>t.classList.remove('sh'),ms||2200)}
+function ts(m,ms){const t=Q('tt');t.textContent=m;t.classList.add('sh');setTimeout(()=>t.classList.remove('sh'),ms||2500)}
 function om(h){Q('mc').innerHTML=h;Q('mw').classList.add('sh')}
 function cm(){Q('mw').classList.remove('sh')}
 
-function sb(s){const m={active:['bg','активен'],paused:['bo','пауза'],banned:['br','бан'],
-  shadow:['bo','тень'],connecting:['bb','подкл.']};const[c,t]=m[s]||['bd',s];return '<span class="b '+c+'">'+t+'</span>'}
-function lb(s){const m={converted:['bg','конверсия'],warming:['bo','прогрев'],
-  offered:['ba','оффер'],new:['bb','новый']};const[c,t]=m[s]||['bd',s];return '<span class="b '+c+'">'+t+'</span>'}
+function sb(s){const m={active:['bg','● Активен'],paused:['bo','⏸ Пауза'],banned:['br','✕ Бан'],
+  shadow:['bo','⚠ Тень'],connecting:['bb','◌ Подкл.']};const[c,t]=m[s]||['bd',s];return '<span class="b '+c+'">'+t+'</span>'}
+function lb(s){const m={converted:['bg','✓ Конверсия'],warming:['bo','↻ Прогрев'],
+  offered:['ba','★ Оффер'],new:['bb','● Новый']};const[c,t]=m[s]||['bd',s];return '<span class="b '+c+'">'+t+'</span>'}
 
 /* === AUTH === */
 function showAuth(){
@@ -296,16 +358,16 @@ function enterApp(){
   lDash();
 }
 function showSetupForm(){
-  Q('auth-desc').textContent='Первый вход — создайте логин и пароль';
+  Q('auth-desc').textContent='Первый вход — создайте аккаунт';
   Q('auth-form').innerHTML=
-    '<div class="f"><label>Логин</label><input id="i-user" autocomplete="username"></div>'+
-    '<div class="f"><label>Пароль</label><input id="i-pass" type="password" autocomplete="new-password"></div>'+
-    '<div class="f"><label>Повторите пароль</label><input id="i-pass2" type="password" autocomplete="new-password"></div>'+
-    '<button class="bt bp" onclick="doSetup()">Создать</button>';
-  Q('auth-sub').textContent='';
+    '<div class="f"><label>Логин</label><input id="i-user" autocomplete="username" placeholder="admin"></div>'+
+    '<div class="f"><label>Пароль</label><input id="i-pass" type="password" autocomplete="new-password" placeholder="••••••"></div>'+
+    '<div class="f"><label>Повторите</label><input id="i-pass2" type="password" autocomplete="new-password" placeholder="••••••"></div>'+
+    '<button class="bt bp" onclick="doSetup()">Создать аккаунт</button>';
+  Q('auth-sub').textContent='Данные сохраняются локально';
 }
 function showLoginForm(){
-  Q('auth-desc').textContent='Войдите в панель управления';
+  Q('auth-desc').textContent='Авторизация';
   Q('auth-form').innerHTML=
     '<div class="f"><label>Логин</label><input id="i-user" autocomplete="username"></div>'+
     '<div class="f"><label>Пароль</label><input id="i-pass" type="password" autocomplete="current-password"></div>'+
@@ -352,7 +414,7 @@ async function checkAuth(){
     else{showLoginForm()}
   }catch(e){
     Q('auth-desc').textContent='Сервер недоступен';
-    Q('auth-form').innerHTML='<button class="bt bs" onclick="checkAuth()">Повторить</button>';
+    Q('auth-form').innerHTML='<button class="bt bs" onclick="checkAuth()">Повторить подключение</button>';
   }
 }
 
@@ -371,38 +433,41 @@ function go(el){
 async function lDash(){
   try{
     const[st,ws]=await Promise.all([G('/stats'),G('/worker/status')]);
-    Q('wb').innerHTML='<div class="wd '+(ws.running?'on':'off')+'"></div>'+
-      '<div class="wi">Воркер '+(ws.running?'работает':'остановлен')+
-      '<small>'+(ws.last_tick?'цикл '+ws.last_tick.split('T')[1]?.substring(0,8):'—')+'</small></div>'+
-      '<button class="bsm '+(ws.running?'bx':'bp bt')+'" onclick="tgW('+ws.running+')">'+(ws.running?'Стоп':'Старт')+'</button>';
+    Q('wb').innerHTML='<div class="hero-row">'+
+      '<div class="hero-dot '+(ws.running?'on':'off')+'"></div>'+
+      '<div class="hero-info"><div class="hero-title">Воркер '+(ws.running?'активен':'остановлен')+'</div>'+
+      '<div class="hero-sub">'+(ws.last_tick?'Цикл: '+ws.last_tick.split('T')[1]?.substring(0,8):'Не запускался')+'</div></div>'+
+      '<button class="bsm '+(ws.running?'bx':'bp')+'" onclick="tgW('+ws.running+')" style="min-width:70px">'+(ws.running?'Стоп':'Старт')+'</button></div>';
     Q('met').innerHTML=
-      '<div class="m"><div class="v">'+st.accounts_active+'/'+st.accounts_total+'</div><div class="l">Аккаунты</div></div>'+
+      '<div class="m"><div class="v">'+st.accounts_active+'<small style="font-size:14px;-webkit-text-fill-color:var(--dim)">/'+st.accounts_total+'</small></div><div class="l">Аккаунты</div></div>'+
       '<div class="m"><div class="v">'+st.likes_sent_today+'</div><div class="l">Лайков</div></div>'+
       '<div class="m"><div class="v">'+st.mutual_today+'</div><div class="l">Мэтчей</div></div>'+
       '<div class="m"><div class="v">'+st.leads_total+'</div><div class="l">Лидов</div></div>'+
-      '<div class="m"><div class="v">'+st.leads_warming+'</div><div class="l">Прогрев</div></div>'+
+      '<div class="m"><div class="v">'+st.leads_warming+'</div><div class="l">На прогреве</div></div>'+
       '<div class="m"><div class="v">'+st.leads_converted+'</div><div class="l">Конверсий</div></div>'+
       '<div class="m"><div class="v">'+st.likes_received_today+'</div><div class="l">Входящих</div></div>'+
-      '<div class="m"><div class="v">'+st.shadow_warnings+'</div><div class="l">Риск</div></div>';
+      '<div class="m"><div class="v" style="-webkit-text-fill-color:'+(st.shadow_warnings>0?'var(--o)':'var(--g)')+'">'+st.shadow_warnings+'</div><div class="l">Риск</div></div>';
     const ac=await G('/accounts');
     Q('da').innerHTML=ac.length?ac.map(a=>'<div class="cd li" onclick="mAcc('+a.id+')">'+
-      '<div class="li-i" style="background:'+(a.status==='active'?'#2dd4a010':'#6b6b7b10')+'">'+(a.status==='active'?'🟢':a.status==='paused'?'⏸':'⚪')+'</div>'+
+      '<div class="li-i" style="background:'+(a.status==='active'?'var(--g-soft)':'var(--sf2)')+'">'+
+      (a.status==='active'?'🟢':a.status==='paused'?'⏸':'⚪')+'</div>'+
       '<div class="li-b"><div class="li-n">'+E(a.label||a.phone)+'</div>'+
       '<div class="li-s">↑'+a.likes_sent_today+' ↓'+a.likes_received_today+' ♥'+a.mutual_today+' · '+Math.round((a.shadow_score||0)*100)+'%</div></div>'+
-      sb(a.status)+'</div>').join(''):'<div class="emp"><div class="emp-i">📱</div>Нет аккаунтов</div>';
+      sb(a.status)+'</div>').join(''):'<div class="emp"><div class="emp-i">📱</div><div>Нет аккаунтов</div><div class="emp-t">Добавьте первый во вкладке Аккаунты</div></div>';
   }catch(e){if(e.message!=='auth')ts('Ошибка: '+e.message)}
 }
-async function tgW(r){try{await P(r?'/worker/stop':'/worker/start');ts(r?'Остановлен':'Запущен');lDash()}catch(e){if(e.message!=='auth')ts(e.message)}}
+async function tgW(r){try{await P(r?'/worker/stop':'/worker/start');ts(r?'Воркер остановлен':'Воркер запущен');lDash()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 /* === ACCOUNTS === */
 async function lAcc(){
   try{
     const ac=await G('/accounts');
     Q('al').innerHTML=ac.length?ac.map(a=>'<div class="cd li" onclick="mAcc('+a.id+')">'+
-      '<div class="li-i" style="background:'+(a.status==='active'?'#2dd4a010':'#6b6b7b10')+'">'+(a.status==='active'?'🟢':'⏸')+'</div>'+
+      '<div class="li-i" style="background:'+(a.status==='active'?'var(--g-soft)':'var(--sf2)')+'">'+
+      (a.status==='active'?'🟢':'⏸')+'</div>'+
       '<div class="li-b"><div class="li-n">'+E(a.label||a.phone)+'</div>'+
       '<div class="li-s">'+E(a.phone)+' · '+a.likes_sent_today+' лайков</div></div>'+
-      sb(a.status)+'</div>').join(''):'<div class="emp"><div class="emp-i">📱</div>Нет аккаунтов</div>';
+      sb(a.status)+'</div>').join(''):'<div class="emp"><div class="emp-i">📱</div><div>Нет аккаунтов</div><div class="emp-t">Нажмите + чтобы добавить</div></div>';
   }catch(e){if(e.message!=='auth')ts(e.message)}
 }
 
@@ -411,10 +476,10 @@ function mAddAcc(){
     '<div class="f"><label>Метка</label><input id="i-al" placeholder="Аня"></div>'+
     '<div class="f"><label>Телефон</label><input id="i-ap" placeholder="+79001234567" type="tel"></div>'+
     '<button class="bt bp" onclick="doLs()">Отправить код</button>'+
-    '<div id="ls2" style="display:none;margin-top:12px">'+
-    '<div class="f"><label>Код из Telegram</label><input id="i-ac" inputmode="numeric" maxlength="6"></div>'+
+    '<div id="ls2" style="display:none;margin-top:14px">'+
+    '<div class="f"><label>Код из Telegram</label><input id="i-ac" inputmode="numeric" maxlength="6" placeholder="12345"></div>'+
     '<button class="bt bp" onclick="doLv()">Подтвердить</button></div>'+
-    '<div id="ls3" style="display:none;margin-top:12px">'+
+    '<div id="ls3" style="display:none;margin-top:14px">'+
     '<div class="f"><label>Пароль 2FA</label><input id="i-aw" type="password"></div>'+
     '<button class="bt bp" onclick="doLp()">Войти</button></div>');
 }
@@ -425,31 +490,31 @@ async function doLs(){try{const r=await P('/accounts/login/start',{label:Q('i-al
   _lid=r.login_id;Q('ls2').style.display='block';ts('Код отправлен')}catch(e){if(e.message!=='auth')ts(_emsg(e))}}
 async function doLv(){try{const r=await P('/accounts/login/verify',{login_id:_lid,code:Q('i-ac').value});
   if(r.needs_password){Q('ls3').style.display='block';ts('Нужен 2FA')}
-  else{cm();ts('Добавлен');lAcc();lDash()}}catch(e){if(e.message!=='auth')ts(_emsg(e))}}
+  else{cm();ts('Аккаунт добавлен');lAcc();lDash()}}catch(e){if(e.message!=='auth')ts(_emsg(e))}}
 async function doLp(){try{await P('/accounts/login/password',{login_id:_lid,password:Q('i-aw').value});
-  cm();ts('Добавлен');lAcc();lDash()}catch(e){if(e.message!=='auth')ts(_emsg(e))}}
+  cm();ts('Аккаунт добавлен');lAcc();lDash()}catch(e){if(e.message!=='auth')ts(_emsg(e))}}
 
 async function mAcc(id){
   try{
     const a=await G('/accounts/'+id);
     om('<h3>'+E(a.label||a.phone)+'</h3>'+
-      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px">'+
-      '<div class="m"><div class="v" style="font-size:18px">'+a.likes_sent_today+'</div><div class="l">Лайки</div></div>'+
-      '<div class="m"><div class="v" style="font-size:18px">'+a.mutual_today+'</div><div class="l">Мэтчи</div></div>'+
-      '<div class="m"><div class="v" style="font-size:18px">'+(a.leads_total||0)+'</div><div class="l">Лиды</div></div></div>'+
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">'+
+      '<div class="m"><div class="v" style="font-size:20px">'+a.likes_sent_today+'</div><div class="l">Лайки</div></div>'+
+      '<div class="m"><div class="v" style="font-size:20px">'+a.mutual_today+'</div><div class="l">Мэтчи</div></div>'+
+      '<div class="m"><div class="v" style="font-size:20px">'+(a.leads_total||0)+'</div><div class="l">Лиды</div></div></div>'+
       '<div class="sr"><span class="k">Телефон</span><span>'+E(a.phone)+'</span></div>'+
       '<div class="sr"><span class="k">Статус</span>'+sb(a.status)+'</div>'+
-      '<div class="sr"><span class="k">Риск бана</span><span>'+Math.round((a.shadow_score||0)*100)+'%</span></div>'+
-      '<div class="sr"><span class="k">Дайвинчик</span><span>'+(a.daivinchik_registered?'✅':'❌')+'</span></div>'+
-      (a.last_error?'<div style="margin-top:8px;padding:9px;background:#f8717112;border-radius:10px;font-size:12px;color:var(--r)">'+E(a.last_error)+'</div>':'')+
-      '<div class="brow" style="margin-top:12px">'+
+      '<div class="sr"><span class="k">Риск бана</span><span style="color:'+(a.shadow_score>.5?'var(--r)':a.shadow_score>.2?'var(--o)':'var(--g)')+'">'+Math.round((a.shadow_score||0)*100)+'%</span></div>'+
+      '<div class="sr"><span class="k">Дайвинчик</span><span>'+(a.daivinchik_registered?'✅ Есть':'❌ Нет')+'</span></div>'+
+      (a.last_error?'<div style="margin-top:10px;padding:10px 12px;background:var(--r-soft);border-radius:var(--rad-sm);font-size:12px;color:var(--r);border:1px solid #f8717125">'+E(a.last_error)+'</div>':'')+
+      '<div class="brow" style="margin-top:14px">'+
       (a.status==='active'
         ?'<button class="bt bs" onclick="aAct('+id+',\'pause\')">⏸ Пауза</button>'
         :'<button class="bt bp" onclick="aAct('+id+',\'activate\')">▶ Старт</button>')+
       '<button class="bt bs" onclick="aAct('+id+',\'ping\')">📡 Ping</button></div>'+
-      (a.daivinchik_registered?'<button class="bt bs" style="margin-top:7px" onclick="aAct('+id+',\'accept-likes\')">❤ Принять лайки</button>':'')+
-      (!a.daivinchik_registered?'<button class="bt bp" style="margin-top:7px" onclick="aAct('+id+',\'register\')">🤖 Регистрация</button>':'')+
-      ((a.recent_leads||[]).length?'<div class="cl" style="margin-top:14px">Последние лиды</div>'+
+      (a.daivinchik_registered?'<button class="bt bs" style="margin-top:8px" onclick="aAct('+id+',\'accept-likes\')">❤️ Принять лайки</button>':'')+
+      (!a.daivinchik_registered?'<button class="bt bp" style="margin-top:8px" onclick="aAct('+id+',\'register\')">🤖 Регистрация в Дайвинчик</button>':'')+
+      ((a.recent_leads||[]).length?'<div class="cl" style="margin-top:16px">Последние лиды</div>'+
         a.recent_leads.map(l=>'<div class="li" onclick="cm();setTimeout(function(){mLead('+l.id+')},300)">'+
           '<div class="li-b"><div class="li-n">'+E(l.display_name)+'</div><div class="li-s">'+l.message_count+' сообщ.</div></div>'+
           lb(l.stage)+'</div>').join(''):''));
@@ -463,34 +528,34 @@ async function lCmp(){
   try{
     const c=await G('/campaigns');
     Q('cml').innerHTML=c.length?c.map(x=>{_cdata[x.id]=x;return '<div class="cd li" onclick="mCmp('+x.id+')">'+
-      '<div class="li-i" style="background:'+(x.is_active?'#2dd4a010':'#6b6b7b10')+'">'+(x.use_ai?'🤖':'📝')+'</div>'+
+      '<div class="li-i" style="background:'+(x.is_active?'var(--g-soft)':'var(--sf2)')+'">'+(x.use_ai?'🤖':'📝')+'</div>'+
       '<div class="li-b"><div class="li-n">'+E(x.name)+'</div>'+
-      '<div class="li-s">'+(x.use_ai?'AI':'Скрипт')+' · '+E((x.offer_text||'').substring(0,40))+'</div></div>'+
-      '<span class="b '+(x.is_active?'bg':'bd')+'">'+(x.is_active?'вкл':'выкл')+'</span></div>'}).join('')
-      :'<div class="emp"><div class="emp-i">🎯</div>Нет кампаний</div>';
+      '<div class="li-s">'+(x.use_ai?'AI-прогрев':'Скрипт')+' · '+E((x.offer_text||'').substring(0,40))+'</div></div>'+
+      '<span class="b '+(x.is_active?'bg':'bd')+'">'+(x.is_active?'● Вкл':'○ Выкл')+'</span></div>'}).join('')
+      :'<div class="emp"><div class="emp-i">🎯</div><div>Нет кампаний</div><div class="emp-t">Нажмите + чтобы создать</div></div>';
   }catch(e){if(e.message!=='auth')ts(e.message)}
 }
 
 function mCmp(id){
   const c=_cdata[id];if(!c)return;
   om('<h3>'+E(c.name)+'</h3>'+
-    '<div style="margin-bottom:10px">'+(c.is_active?'<span class="b bg">активна</span>':'<span class="b bd">выкл</span>')+
-    ' '+(c.use_ai?'<span class="b ba">AI</span>':'<span class="b bd">скрипт</span>')+'</div>'+
+    '<div style="display:flex;gap:6px;margin-bottom:12px">'+(c.is_active?'<span class="b bg">● Активна</span>':'<span class="b bd">○ Выкл</span>')+
+    ' '+(c.use_ai?'<span class="b ba">🤖 AI</span>':'<span class="b bd">📝 Скрипт</span>')+'</div>'+
     '<div class="cl">System Prompt</div>'+
-    '<div class="cd" style="font-size:12px;color:var(--dim);white-space:pre-wrap;max-height:100px;overflow-y:auto">'+E(c.ai_system_prompt||'— не задан —')+'</div>'+
+    '<div class="cd" style="font-size:12px;color:var(--tx2);white-space:pre-wrap;max-height:120px;overflow-y:auto">'+E(c.ai_system_prompt||'— не задан —')+'</div>'+
     '<div class="cl">Оффер</div>'+
     '<div class="cd" style="font-size:12px;white-space:pre-wrap">'+E(c.offer_text||'— пусто —')+'</div>'+
-    '<div class="cl">Ссылка</div><div class="cd" style="font-size:12px">'+E(c.offer_link||'— нет —')+'</div>'+
+    '<div class="cl">Ссылка</div><div class="cd" style="font-size:12px;word-break:break-all">'+E(c.offer_link||'— нет —')+'</div>'+
     (c.initial_message?'<div class="cl">Первое сообщение</div><div class="cd" style="font-size:12px">'+E(c.initial_message)+'</div>':'')+
-    '<div class="brow" style="margin-top:12px">'+
+    '<div class="brow" style="margin-top:14px">'+
     '<button class="bt bs" onclick="tgCmp('+id+',\'is_active\','+(!c.is_active)+')">'+(c.is_active?'⏸ Выкл':'▶ Вкл')+'</button>'+
     '<button class="bt bs" onclick="tgCmp('+id+',\'use_ai\','+(!c.use_ai)+')">'+(c.use_ai?'📝 Скрипт':'🤖 AI')+'</button></div>'+
-    '<button class="bt bs" style="margin-top:7px" onclick="mEditCmp('+id+')">Редактировать</button>'+
-    '<button class="bt bx" style="margin-top:7px" onclick="dCmp('+id+')">Удалить</button>');
+    '<button class="bt bs" style="margin-top:8px" onclick="mEditCmp('+id+')">✏️ Редактировать</button>'+
+    '<button class="bt bx" style="margin-top:8px" onclick="dCmp('+id+')">Удалить</button>');
 }
 
 async function tgCmp(id,f,v){try{await PA('/campaigns/'+id,{[f]:v});ts('OK');cm();lCmp()}catch(e){if(e.message!=='auth')ts(e.message)}}
-async function dCmp(id){if(!confirm('Удалить?'))return;try{await D('/campaigns/'+id);ts('Удалено');cm();lCmp()}catch(e){if(e.message!=='auth')ts(e.message)}}
+async function dCmp(id){if(!confirm('Удалить кампанию?'))return;try{await D('/campaigns/'+id);ts('Удалено');cm();lCmp()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 function mEditCmp(id){
   const c=_cdata[id]||{};
@@ -511,16 +576,16 @@ async function svCmp(id){
 
 function mAddCmp(){
   om('<h3>Новая кампания</h3>'+
-    '<div class="f"><label>Название</label><input id="nc-n"></div>'+
-    '<div class="f"><label>System Prompt</label><textarea id="nc-p" rows="3"></textarea></div>'+
-    '<div class="f"><label>Оффер</label><textarea id="nc-o"></textarea></div>'+
+    '<div class="f"><label>Название</label><input id="nc-n" placeholder="Мой оффер"></div>'+
+    '<div class="f"><label>System Prompt</label><textarea id="nc-p" rows="3" placeholder="Ты девушка из Дайвинчика..."></textarea></div>'+
+    '<div class="f"><label>Оффер</label><textarea id="nc-o" placeholder="Текст предложения..."></textarea></div>'+
     '<div class="f"><label>Ссылка</label><input id="nc-l" placeholder="https://..."></div>'+
-    '<div class="tg-r"><span>AI прогрев</span><div class="tg on" id="nc-ai" onclick="this.classList.toggle(\'on\')"></div></div>'+
+    '<div class="tg-r"><span style="font-weight:600">AI-прогрев</span><div class="tg on" id="nc-ai" onclick="this.classList.toggle(\'on\')"></div></div>'+
     '<button class="bt bp" onclick="crCmp()">Создать</button>');
 }
 async function crCmp(){try{await P('/campaigns',{name:Q('nc-n').value,offer_text:Q('nc-o').value,
   offer_link:Q('nc-l').value,use_ai:Q('nc-ai').classList.contains('on'),
-  ai_system_prompt:Q('nc-p').value,warmup_script:[]});cm();ts('Создано');lCmp()}catch(e){if(e.message!=='auth')ts(e.message)}}
+  ai_system_prompt:Q('nc-p').value,warmup_script:[]});cm();ts('Кампания создана');lCmp()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 /* === LEADS === */
 let _lds=[];
@@ -537,23 +602,23 @@ async function lLed(){
 function rLed(){
   const f=_lf==='all'?_lds:_lds.filter(l=>l.stage===_lf);
   Q('ll').innerHTML=f.length?f.map(l=>'<div class="cd li" onclick="mLead('+l.id+')">'+
-    '<div class="li-i" style="background:var(--acc-d)">💬</div>'+
+    '<div class="li-i" style="background:var(--p-soft)">💬</div>'+
     '<div class="li-b"><div class="li-n">'+E(l.display_name||l.tg_username||'#'+l.tg_user_id)+'</div>'+
     '<div class="li-s">'+E(l.account_label||l.account_phone)+' · '+l.message_count+' сообщ.</div></div>'+
-    lb(l.stage)+'</div>').join(''):'<div class="emp"><div class="emp-i">💬</div>Нет лидов</div>';
+    lb(l.stage)+'</div>').join(''):'<div class="emp"><div class="emp-i">💬</div><div>Нет лидов</div><div class="emp-t">Лиды появятся после мэтчей</div></div>';
 }
 
 async function mLead(id){
   try{
     const l=await G('/leads/'+id);
     om('<h3>'+E(l.display_name||l.tg_username||'Лид')+'</h3>'+
-      '<div style="margin-bottom:6px">'+lb(l.stage)+' · '+l.message_count+' сообщений</div>'+
-      '<div style="font-size:12px;color:var(--dim);margin-bottom:12px">'+E(l.account_label||l.account_phone)+'</div>'+
+      '<div style="display:flex;gap:6px;margin-bottom:8px">'+lb(l.stage)+' <span class="b bd">'+l.message_count+' сообщ.</span></div>'+
+      '<div style="font-size:12px;color:var(--dim);margin-bottom:14px">'+E(l.account_label||l.account_phone)+'</div>'+
       '<div class="ch" id="chb">'+
       (l.messages||[]).map(m=>'<div class="bu '+(m.direction==='out'?'out':'in')+'">'+E(m.text)+
         '<div class="bu-t">'+new Date(m.created_at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+'</div></div>').join('')+
       '</div>'+
-      '<div class="chi"><input id="chi" placeholder="Сообщение..." onkeydown="if(event.key===\'Enter\')sMsg('+id+')">'+
+      '<div class="chi"><input id="chi" placeholder="Написать..." onkeydown="if(event.key===\'Enter\')sMsg('+id+')">'+
       '<button onclick="sMsg('+id+')">➤</button></div>');
     const b=Q('chb');if(b)b.scrollTop=b.scrollHeight;
   }catch(e){if(e.message!=='auth')ts(e.message)}
@@ -566,36 +631,37 @@ async function lCfg(){
   try{
     const[tpl,flt]=await Promise.all([G('/templates'),G('/filters')]);
     Q('tl').innerHTML=tpl.length?tpl.map(t=>'<div class="cd li" onclick="mTpl('+t.id+')">'+
-      '<div class="li-i" style="background:var(--acc-d)">'+(t.gender==='female'?'♀':'♂')+'</div>'+
+      '<div class="li-i" style="background:'+(t.gender==='female'?'#ec489930':'#60a5fa18')+'">'+(t.gender==='female'?'♀':'♂')+'</div>'+
       '<div class="li-b"><div class="li-n">'+E(t.name)+'</div>'+
       '<div class="li-s">'+t.age+' лет · '+E(t.city||'—')+'</div></div>'+
-      '<span class="b '+(t.is_active?'bg':'bd')+'">'+(t.is_active?'вкл':'выкл')+'</span></div>').join('')
-      :'<div style="font-size:12px;color:var(--dim);padding:6px 0">Пусто</div>';
+      '<span class="b '+(t.is_active?'bg':'bd')+'">'+(t.is_active?'● Вкл':'○ Выкл')+'</span></div>').join('')
+      :'<div style="font-size:12px;color:var(--dim);padding:8px 0">Пусто</div>';
     Q('fl').innerHTML=flt.length?flt.map(f=>'<div class="cd li" onclick="mFlt('+f.id+')">'+
-      '<div class="li-i" style="background:#60a5fa12">🔍</div>'+
+      '<div class="li-i" style="background:var(--bl-soft)">🔍</div>'+
       '<div class="li-b"><div class="li-n">'+E(f.name)+'</div>'+
-      '<div class="li-s">'+f.min_age+'-'+f.max_age+' · стоп: '+E((f.skip_keywords||[]).join(', ')||'нет')+'</div></div>'+
-      '<span class="b '+(f.is_active?'bg':'bd')+'">'+(f.is_active?'вкл':'выкл')+'</span></div>').join('')
-      :'<div style="font-size:12px;color:var(--dim);padding:6px 0">Пусто</div>';
+      '<div class="li-s">'+f.min_age+'–'+f.max_age+' · стоп: '+E((f.skip_keywords||[]).join(', ')||'нет')+'</div></div>'+
+      '<span class="b '+(f.is_active?'bg':'bd')+'">'+(f.is_active?'● Вкл':'○ Выкл')+'</span></div>').join('')
+      :'<div style="font-size:12px;color:var(--dim);padding:8px 0">Пусто</div>';
     try{
       const as=await G('/settings/anti-shadow');
       Q('asc').innerHTML=
-        '<div class="sr"><span class="k">Лайков/час</span><span>'+(as.max_likes_per_hour||'—')+'</span></div>'+
-        '<div class="sr"><span class="k">Лайков/день</span><span>'+(as.max_likes_per_day||'—')+'</span></div>'+
-        '<div class="sr"><span class="k">Входящих/час</span><span>'+(as.max_incoming_per_hour||'—')+'</span></div>'+
-        '<div class="sr"><span class="k">Пауза свайп</span><span>'+(as.swipe_delay_min_sec||'—')+'–'+(as.swipe_delay_max_sec||'—')+'с</span></div>'+
-        '<div class="sr"><span class="k">Часы</span><span>'+(as.daily_active_hours||'—')+'</span></div>'+
+        '<div class="sr"><span class="k">Лайков/час</span><span style="font-weight:600">'+(as.max_likes_per_hour||'—')+'</span></div>'+
+        '<div class="sr"><span class="k">Лайков/день</span><span style="font-weight:600">'+(as.max_likes_per_day||'—')+'</span></div>'+
+        '<div class="sr"><span class="k">Входящих/час</span><span style="font-weight:600">'+(as.max_incoming_per_hour||'—')+'</span></div>'+
+        '<div class="sr"><span class="k">Пауза свайп</span><span style="font-weight:600">'+(as.swipe_delay_min_sec||'—')+'–'+(as.swipe_delay_max_sec||'—')+' сек</span></div>'+
+        '<div class="sr"><span class="k">Часы работы</span><span style="font-weight:600">'+(as.daily_active_hours||'—')+'ч</span></div>'+
         '<div class="prs">'+
         '<div class="pr'+(as._preset==='safe'?' a':'')+'" onclick="asPreset(\'safe\')">Safe</div>'+
         '<div class="pr'+(as._preset==='balanced'?' a':'')+'" onclick="asPreset(\'balanced\')">Balanced</div>'+
         '<div class="pr'+(as._preset==='aggressive'?' a':'')+'" onclick="asPreset(\'aggressive\')">Aggressive</div></div>';
-    }catch(_){Q('asc').innerHTML='<div style="font-size:12px;color:var(--dim)">Не настроено</div>'}
+    }catch(_){Q('asc').innerHTML='<div style="font-size:12px;color:var(--dim);padding:4px 0">Не настроено</div>'}
     try{
       const logs=await G('/logs?limit=15');
-      Q('lg').innerHTML=logs.length?logs.map(l=>'<div style="padding:5px 0;border-bottom:1px solid var(--bd);font-size:11px">'+
-        '<span style="color:'+(l.level==='error'?'var(--r)':l.level==='warning'?'var(--o)':'var(--dim)')+'">'+l.level+'</span> '+
-        '<span style="color:var(--dim)">'+new Date(l.created_at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+'</span> '+
-        E((l.message||'').substring(0,80))+'</div>').join(''):'<div style="font-size:12px;color:var(--dim);padding:6px 0">Пусто</div>';
+      Q('lg').innerHTML=logs.length?logs.map(l=>'<div style="padding:6px 0;border-bottom:1px solid #ffffff06;font-size:11px;display:flex;gap:8px;align-items:flex-start">'+
+        '<span style="color:'+(l.level==='error'?'var(--r)':l.level==='warning'?'var(--o)':'var(--dim)')+';font-weight:600;text-transform:uppercase;font-size:9px;padding:2px 6px;border-radius:4px;background:'+(l.level==='error'?'var(--r-soft)':l.level==='warning'?'var(--o-soft)':'transparent')+'">'+l.level+'</span>'+
+        '<span style="flex:1;color:var(--tx2)">'+E((l.message||'').substring(0,80))+'</span>'+
+        '<span style="color:var(--dim);font-size:10px;flex-shrink:0">'+new Date(l.created_at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+'</span></div>').join('')
+        :'<div style="font-size:12px;color:var(--dim);padding:8px 0">Пусто</div>';
     }catch(_){Q('lg').innerHTML=''}
   }catch(e){if(e.message!=='auth')ts(e.message)}
 }
@@ -614,46 +680,50 @@ async function asPreset(p){
 
 /* Templates */
 function mAddTpl(){
-  om('<h3>Новый шаблон</h3>'+
-    '<div class="f"><label>Имя</label><input id="nt-n"></div>'+
+  om('<h3>Новая анкета</h3>'+
+    '<div class="f"><label>Имя</label><input id="nt-n" placeholder="Аня"></div>'+
     '<div class="f"><label>Пол</label><select id="nt-g"><option value="female">Женский</option><option value="male">Мужской</option></select></div>'+
     '<div class="f"><label>Возраст</label><input id="nt-a" type="number" value="23"></div>'+
     '<div class="f"><label>Город</label><input id="nt-c" value="Москва"></div>'+
-    '<div class="f"><label>Био</label><textarea id="nt-b"></textarea></div>'+
+    '<div class="f"><label>Био</label><textarea id="nt-b" placeholder="Расскажи о себе..."></textarea></div>'+
     '<button class="bt bp" onclick="crTpl()">Создать</button>');
 }
 async function crTpl(){try{await P('/templates',{name:Q('nt-n').value,gender:Q('nt-g').value,
   age:+Q('nt-a').value,city:Q('nt-c').value,bio:Q('nt-b').value,
-  looking_for:Q('nt-g').value==='female'?'male':'female'});cm();ts('Создан');lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
+  looking_for:Q('nt-g').value==='female'?'male':'female'});cm();ts('Анкета создана');lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 async function mTpl(id){
   try{
     const tpls=await G('/templates');const t=tpls.find(x=>x.id===id);if(!t)return;
     om('<h3>'+E(t.name)+'</h3>'+
-      '<div class="sr"><span class="k">Пол</span><span>'+(t.gender==='female'?'♀ Жен':'♂ Муж')+'</span></div>'+
-      '<div class="sr"><span class="k">Возраст</span><span>'+t.age+'</span></div>'+
+      '<div style="display:flex;gap:6px;margin-bottom:12px">'+
+      '<span class="b '+(t.gender==='female'?'br':'bb')+'" style="background:'+(t.gender==='female'?'#ec489915':'#60a5fa15')+'">'+
+      (t.gender==='female'?'♀ Женский':'♂ Мужской')+'</span>'+
+      '<span class="b bd">'+t.age+' лет</span></div>'+
       '<div class="sr"><span class="k">Город</span><span>'+E(t.city||'—')+'</span></div>'+
-      '<div class="sr"><span class="k">Ищет</span><span>'+(t.looking_for==='male'?'мужчин':'женщин')+'</span></div>'+
+      '<div class="sr"><span class="k">Ищет</span><span>'+(t.looking_for==='male'?'♂ Мужчин':'♀ Женщин')+'</span></div>'+
       '<div class="sr"><span class="k">Фото</span><span>'+((t.photos||[]).length)+' шт.</span></div>'+
-      '<div class="cl" style="margin-top:10px">Био</div>'+
-      '<div class="cd" style="font-size:12px">'+E(t.bio||'—')+'</div>'+
-      '<div class="brow" style="margin-top:12px">'+
+      '<div class="sr"><span class="k">Статус</span>'+
+      '<span class="b '+(t.is_active?'bg':'bd')+'">'+(t.is_active?'● Вкл':'○ Выкл')+'</span></div>'+
+      '<div class="cl" style="margin-top:12px">Био</div>'+
+      '<div class="cd" style="font-size:13px;color:var(--tx2);line-height:1.5">'+E(t.bio||'—')+'</div>'+
+      '<div class="brow" style="margin-top:14px">'+
       '<button class="bt bs" onclick="tgTpl('+id+','+(!t.is_active)+')">'+(t.is_active?'⏸ Выкл':'▶ Вкл')+'</button>'+
       '<button class="bt bx" onclick="dTpl('+id+')">Удалить</button></div>');
   }catch(e){if(e.message!=='auth')ts(e.message)}
 }
 async function tgTpl(id,v){try{await PA('/templates/'+id,{is_active:v});ts('OK');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
-async function dTpl(id){if(!confirm('Удалить?'))return;try{await D('/templates/'+id);ts('Удалено');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
+async function dTpl(id){if(!confirm('Удалить анкету?'))return;try{await D('/templates/'+id);ts('Удалено');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 /* Filters */
 function mAddFlt(){
   om('<h3>Новый фильтр</h3>'+
-    '<div class="f"><label>Название</label><input id="nf-n"></div>'+
+    '<div class="f"><label>Название</label><input id="nf-n" placeholder="Основной"></div>'+
     '<div class="f"><label>Мин. возраст</label><input id="nf-mn" type="number" value="18"></div>'+
     '<div class="f"><label>Макс. возраст</label><input id="nf-mx" type="number" value="35"></div>'+
-    '<div class="f"><label>Города (через запятую)</label><input id="nf-ct"></div>'+
-    '<div class="f"><label>Стоп-слова (через запятую)</label><input id="nf-kw"></div>'+
-    '<div class="tg-r"><span>Только с фото</span><div class="tg on" id="nf-ph" onclick="this.classList.toggle(\'on\')"></div></div>'+
+    '<div class="f"><label>Города</label><input id="nf-ct" placeholder="Москва, Питер"></div>'+
+    '<div class="f"><label>Стоп-слова</label><input id="nf-kw" placeholder="реклама, крипто"></div>'+
+    '<div class="tg-r"><span style="font-weight:600">Только с фото</span><div class="tg on" id="nf-ph" onclick="this.classList.toggle(\'on\')"></div></div>'+
     '<button class="bt bp" onclick="crFlt()">Создать</button>');
 }
 async function crFlt(){try{
@@ -661,23 +731,23 @@ async function crFlt(){try{
   const kw=Q('nf-kw').value.split(',').map(s=>s.trim()).filter(Boolean);
   await P('/filters',{name:Q('nf-n').value,min_age:+Q('nf-mn').value,max_age:+Q('nf-mx').value,
     cities:ct,skip_keywords:kw,require_photo:Q('nf-ph').classList.contains('on')});
-  cm();ts('Создан');lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
+  cm();ts('Фильтр создан');lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
 
 async function mFlt(id){
   try{
     const flts=await G('/filters');const f=flts.find(x=>x.id===id);if(!f)return;
     om('<h3>'+E(f.name)+'</h3>'+
-      '<div class="sr"><span class="k">Возраст</span><span>'+f.min_age+'–'+f.max_age+'</span></div>'+
+      '<div class="sr"><span class="k">Возраст</span><span style="font-weight:600">'+f.min_age+'–'+f.max_age+'</span></div>'+
       '<div class="sr"><span class="k">Города</span><span>'+E((f.cities||[]).join(', ')||'любой')+'</span></div>'+
       '<div class="sr"><span class="k">Стоп-слова</span><span>'+E((f.skip_keywords||[]).join(', ')||'нет')+'</span></div>'+
-      '<div class="sr"><span class="k">Фото</span><span>'+(f.require_photo?'✅':'—')+'</span></div>'+
-      '<div class="brow" style="margin-top:12px">'+
+      '<div class="sr"><span class="k">Фото</span><span>'+(f.require_photo?'✅ Да':'—')+'</span></div>'+
+      '<div class="brow" style="margin-top:14px">'+
       '<button class="bt bs" onclick="tgFlt('+id+','+(!f.is_active)+')">'+(f.is_active?'⏸ Выкл':'▶ Вкл')+'</button>'+
       '<button class="bt bx" onclick="dFlt('+id+')">Удалить</button></div>');
   }catch(e){if(e.message!=='auth')ts(e.message)}
 }
 async function tgFlt(id,v){try{await PA('/filters/'+id,{is_active:v});ts('OK');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
-async function dFlt(id){if(!confirm('Удалить?'))return;try{await D('/filters/'+id);ts('Удалено');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
+async function dFlt(id){if(!confirm('Удалить фильтр?'))return;try{await D('/filters/'+id);ts('Удалено');cm();lCfg()}catch(e){if(e.message!=='auth')ts(e.message)}}
 </script>
 </body>
 </html>
