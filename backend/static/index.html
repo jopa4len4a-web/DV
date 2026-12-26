@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CharmFlow Panel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#0f0f0f;--card:#1a1a1a;--border:#2a2a2a;--text:#e5e5e5;--dim:#888;
+  --accent:#6c5ce7;--accent2:#a29bfe;--green:#00b894;--red:#d63031;--orange:#fdcb6e;
+  --radius:12px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);
+  padding-bottom:70px;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+.page{display:none;padding:12px;animation:fadeIn .2s}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Nav */
+.nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border);
+  display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.nav-btn{flex:1;padding:8px 0 6px;text-align:center;color:var(--dim);font-size:10px;
+  cursor:pointer;transition:.15s;border:none;background:none}
+.nav-btn.active{color:var(--accent2)}
+.nav-btn svg{display:block;margin:0 auto 2px;width:22px;height:22px}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px;margin-bottom:10px}
+.card-title{font-size:13px;color:var(--dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+
+/* Metrics */
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.metric{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px;text-align:center}
+.metric .val{font-size:24px;font-weight:700}
+.metric .lbl{font-size:11px;color:var(--dim);margin-top:2px}
+
+/* Badges */
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.badge-green{background:#00b89433;color:var(--green)}
+.badge-red{background:#d6303133;color:var(--red)}
+.badge-orange{background:#fdcb6e33;color:var(--orange)}
+.badge-dim{background:#88888833;color:var(--dim)}
+
+/* Lists */
+.list-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;
+  border-bottom:1px solid var(--border);cursor:pointer}
+.list-item:last-child{border-bottom:none}
+.list-left{flex:1;min-width:0}
+.list-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list-sub{font-size:12px;color:var(--dim);margin-top:2px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;
+  border-radius:var(--radius);font-size:14px;font-weight:600;border:none;cursor:pointer;
+  transition:.15s;width:100%}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:active{background:#5b4bd5}
+.btn-danger{background:var(--red);color:#fff}
+.btn-secondary{background:var(--border);color:var(--text)}
+.btn-sm{padding:6px 12px;font-size:12px;width:auto}
+
+/* Forms */
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+.field input,.field textarea,.field select{width:100%;padding:10px 12px;background:var(--bg);
+  border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;outline:none}
+.field input:focus,.field textarea:focus{border-color:var(--accent)}
+.field textarea{resize:vertical;min-height:80px}
+
+/* Toggle */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+.toggle{width:44px;height:24px;background:var(--border);border-radius:12px;position:relative;
+  cursor:pointer;transition:.2s}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;
+  background:#fff;border-radius:50%;transition:.2s}
+.toggle.on::after{left:22px}
+
+/* Worker bar */
+.worker-bar{display:flex;gap:8px;margin-bottom:12px}
+.worker-bar .btn{flex:1}
+.worker-status{text-align:center;font-size:12px;color:var(--dim);margin-bottom:6px}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:none;
+  align-items:flex-end;justify-content:center}
+.modal-bg.show{display:flex}
+.modal{background:var(--card);border-radius:16px 16px 0 0;width:100%;max-width:500px;
+  max-height:85vh;overflow-y:auto;padding:20px;animation:slideUp .25s}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:none}}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.modal-header h3{font-size:16px}
+.modal-close{background:none;border:none;color:var(--dim);font-size:24px;cursor:pointer;padding:4px}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;margin-bottom:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tab{padding:6px 14px;border-radius:8px;font-size:13px;white-space:nowrap;cursor:pointer;
+  background:var(--border);color:var(--dim);border:none;transition:.15s}
+.tab.active{background:var(--accent);color:#fff}
+
+/* Toast */
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--card);
+  border:1px solid var(--border);border-radius:var(--radius);padding:10px 20px;font-size:13px;
+  z-index:300;opacity:0;transition:.3s;pointer-events:none}
+.toast.show{opacity:1}
+
+/* Loading */
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid var(--border);
+  border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:250;
+  display:flex;align-items:center;justify-content:center}
+.loading-overlay .spinner{width:32px;height:32px;border-width:3px}
+
+/* Empty state */
+.empty{text-align:center;padding:40px 20px;color:var(--dim)}
+.empty-icon{font-size:40px;margin-bottom:8px}
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<!-- DASHBOARD -->
+<div id="page-dash" class="page active">
+  <div class="worker-status" id="worker-status">—</div>
+  <div class="worker-bar">
+    <button class="btn btn-primary btn-sm" onclick="workerStart()">▶ Старт</button>
+    <button class="btn btn-danger btn-sm" onclick="workerStop()">⏹ Стоп</button>
+  </div>
+  <div class="metrics" id="metrics"></div>
+  <div class="card">
+    <div class="card-title">Аккаунты</div>
+    <div id="dash-accounts"></div>
+  </div>
+</div>
+
+<!-- ACCOUNTS -->
+<div id="page-accounts" class="page">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <h2 style="font-size:18px">Аккаунты</h2>
+    <button class="btn btn-primary btn-sm" onclick="showAddAccount()">+ Добавить</button>
+  </div>
+  <div id="accounts-list"></div>
+</div>
+
+<!-- CAMPAIGNS -->
+<div id="page-campaigns" class="page">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <h2 style="font-size:18px">Кампании</h2>
+    <button class="btn btn-primary btn-sm" onclick="showAddCampaign()">+ Создать</button>
+  </div>
+  <div id="campaigns-list"></div>
+</div>
+
+<!-- LEADS -->
+<div id="page-leads" class="page">
+  <h2 style="font-size:18px;margin-bottom:12px">Лиды</h2>
+  <div class="tabs" id="lead-tabs">
+    <button class="tab active" data-stage="all">Все</button>
+    <button class="tab" data-stage="new">Новые</button>
+    <button class="tab" data-stage="warming">Прогрев</button>
+    <button class="tab" data-stage="offered">Оффер</button>
+    <button class="tab" data-stage="converted">Конверсия</button>
+  </div>
+  <div id="leads-list"></div>
+</div>
+
+<!-- SETTINGS -->
+<div id="page-settings" class="page">
+  <h2 style="font-size:18px;margin-bottom:12px">Настройки</h2>
+  <div class="card">
+    <div class="card-title">Шаблоны профилей</div>
+    <div id="templates-list"></div>
+    <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="showAddTemplate()">+ Шаблон</button>
+  </div>
+  <div class="card">
+    <div class="card-title">Фильтры</div>
+    <div id="filters-list"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Анти-шадоубан</div>
+    <div id="antishadow-cfg"></div>
+  </div>
+</div>
+
+<!-- NAV -->
+<div class="nav">
+  <button class="nav-btn active" data-page="dash">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/></svg>
+    Главная
+  </button>
+  <button class="nav-btn" data-page="accounts">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+    Аккаунты
+  </button>
+  <button class="nav-btn" data-page="campaigns">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    Кампании
+  </button>
+  <button class="nav-btn" data-page="leads">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z"/></svg>
+    Лиды
+  </button>
+  <button class="nav-btn" data-page="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    Настройки
+  </button>
+</div>
+
+<!-- MODALS -->
+<div id="modal-bg" class="modal-bg" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();tg.setHeaderColor('#0f0f0f');tg.setBackgroundColor('#0f0f0f')}
+
+const API = location.origin + '/api';
+let _accounts=[], _campaigns=[], _leads=[], _templates=[], _filters=[];
+let _leadFilter='all';
+
+// --- Helpers ---
+async function api(path,opts={}){
+  const r=await fetch(API+path,{headers:{'Content-Type':'application/json'},...opts});
+  if(!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+function toast(msg,ms=2000){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),ms);
+}
+function statusBadge(s){
+  if(s==='active') return '<span class="badge badge-green">активен</span>';
+  if(s==='paused') return '<span class="badge badge-orange">пауза</span>';
+  if(s==='banned') return '<span class="badge badge-red">бан</span>';
+  return `<span class="badge badge-dim">${s}</span>`;
+}
+function stageBadge(s){
+  if(s==='converted') return '<span class="badge badge-green">конверсия</span>';
+  if(s==='warming') return '<span class="badge badge-orange">прогрев</span>';
+  if(s==='offered') return '<span class="badge badge-accent" style="background:#6c5ce733;color:var(--accent2)">оффер</span>';
+  return `<span class="badge badge-dim">${s}</span>`;
+}
+
+// --- Navigation ---
+document.querySelectorAll('.nav-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById('page-'+b.dataset.page).classList.add('active');
+    loadPage(b.dataset.page);
+  });
+});
+
+function loadPage(p){
+  if(p==='dash') loadDashboard();
+  else if(p==='accounts') loadAccounts();
+  else if(p==='campaigns') loadCampaigns();
+  else if(p==='leads') loadLeads();
+  else if(p==='settings') loadSettings();
+}
+
+// --- Dashboard ---
+async function loadDashboard(){
+  try{
+    const [stats, ws] = await Promise.all([api('/stats'), api('/worker/status')]);
+    document.getElementById('worker-status').innerHTML = ws.running
+      ? '🟢 Воркер работает' : '🔴 Воркер остановлен';
+    document.getElementById('metrics').innerHTML = `
+      <div class="metric"><div class="val">${stats.accounts_active}/${stats.accounts_total}</div><div class="lbl">Аккаунты</div></div>
+      <div class="metric"><div class="val">${stats.likes_sent_today}</div><div class="lbl">Лайков</div></div>
+      <div class="metric"><div class="val">${stats.mutual_today}</div><div class="lbl">Мэтчей</div></div>
+      <div class="metric"><div class="val">${stats.leads_total}</div><div class="lbl">Лидов</div></div>
+      <div class="metric"><div class="val">${stats.leads_warming}</div><div class="lbl">Прогрев</div></div>
+      <div class="metric"><div class="val">${stats.leads_converted}</div><div class="lbl">Конверсий</div></div>
+      <div class="metric"><div class="val">${stats.likes_received_today}</div><div class="lbl">Входящих</div></div>
+      <div class="metric"><div class="val">${stats.shadow_warnings}</div><div class="lbl">⚠ Шадоубан</div></div>
+    `;
+    const accs = await api('/accounts');
+    _accounts = accs;
+    document.getElementById('dash-accounts').innerHTML = accs.length
+      ? accs.map(a=>`<div class="list-item" onclick="showAccountDetail(${a.id})">
+          <div class="list-left"><div class="list-name">${a.label||a.phone}</div>
+          <div class="list-sub">${a.phone} · лайков: ${a.likes_sent_today}</div></div>
+          ${statusBadge(a.status)}</div>`).join('')
+      : '<div class="empty"><div class="empty-icon">📱</div>Нет аккаунтов</div>';
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+async function workerStart(){
+  try{await api('/worker/start',{method:'POST'});toast('Воркер запущен');loadDashboard()}
+  catch(e){toast('Ошибка: '+e.message)}
+}
+async function workerStop(){
+  try{await api('/worker/stop',{method:'POST'});toast('Воркер остановлен');loadDashboard()}
+  catch(e){toast('Ошибка: '+e.message)}
+}
+
+// --- Accounts ---
+async function loadAccounts(){
+  try{
+    _accounts = await api('/accounts');
+    const el = document.getElementById('accounts-list');
+    el.innerHTML = _accounts.length
+      ? _accounts.map(a=>`<div class="card list-item" onclick="showAccountDetail(${a.id})" style="cursor:pointer">
+          <div class="list-left"><div class="list-name">${a.label||a.phone}</div>
+          <div class="list-sub">${a.phone}</div></div>
+          ${statusBadge(a.status)}</div>`).join('')
+      : '<div class="empty"><div class="empty-icon">📱</div>Нет аккаунтов<br><small>Нажмите + чтобы добавить</small></div>';
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+function showAddAccount(){
+  openModal('Добавить аккаунт',`
+    <div class="field"><label>Метка</label><input id="acc-label" placeholder="Аня"></div>
+    <div class="field"><label>Телефон</label><input id="acc-phone" placeholder="+79001234567"></div>
+    <button class="btn btn-primary" onclick="doLoginStart()">Отправить код</button>
+    <div id="login-step2" style="display:none;margin-top:12px">
+      <div class="field"><label>Код из Telegram</label><input id="acc-code" inputmode="numeric"></div>
+      <button class="btn btn-primary" onclick="doLoginVerify()">Подтвердить</button>
+    </div>
+    <div id="login-step3" style="display:none;margin-top:12px">
+      <div class="field"><label>Пароль 2FA</label><input id="acc-pass" type="password"></div>
+      <button class="btn btn-primary" onclick="doLoginPassword()">Войти</button>
+    </div>
+  `);
+}
+let _loginId='';
+async function doLoginStart(){
+  try{
+    const r=await api('/accounts/login/start',{method:'POST',body:JSON.stringify({
+      label:document.getElementById('acc-label').value,
+      phone:document.getElementById('acc-phone').value
+    })});
+    _loginId=r.login_id;
+    document.getElementById('login-step2').style.display='block';
+    toast('Код отправлен');
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+async function doLoginVerify(){
+  try{
+    const r=await api('/accounts/login/verify',{method:'POST',body:JSON.stringify({
+      login_id:_loginId, code:document.getElementById('acc-code').value
+    })});
+    if(r.needs_password){document.getElementById('login-step3').style.display='block';toast('Нужен пароль 2FA')}
+    else{closeModal();toast('Аккаунт добавлен');loadAccounts()}
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+async function doLoginPassword(){
+  try{
+    await api('/accounts/login/password',{method:'POST',body:JSON.stringify({
+      login_id:_loginId, password:document.getElementById('acc-pass').value
+    })});
+    closeModal();toast('Аккаунт добавлен');loadAccounts();
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+async function showAccountDetail(id){
+  try{
+    const a=await api('/accounts/'+id);
+    openModal(a.label||a.phone,`
+      <div style="margin-bottom:12px">
+        <div style="font-size:13px;color:var(--dim)">Телефон</div>
+        <div>${a.phone}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
+        <div class="metric"><div class="val">${a.likes_sent_today}</div><div class="lbl">Лайки</div></div>
+        <div class="metric"><div class="val">${a.mutual_today}</div><div class="lbl">Мэтчи</div></div>
+        <div class="metric"><div class="val">${a.leads_total||0}</div><div class="lbl">Лиды</div></div>
+      </div>
+      <div style="margin-bottom:8px">Статус: ${statusBadge(a.status)}</div>
+      <div style="margin-bottom:8px;font-size:12px;color:var(--dim)">Shadow: ${Math.round((a.shadow_score||0)*100)}%</div>
+      ${a.last_error?`<div style="margin-bottom:8px;font-size:12px;color:var(--red)">${a.last_error}</div>`:''}
+      <div style="display:flex;gap:8px;margin-top:12px">
+        ${a.status==='active'
+          ?'<button class="btn btn-secondary btn-sm" onclick="accAction('+id+\',pause\')">⏸ Пауза</button>'
+          :'<button class="btn btn-primary btn-sm" onclick="accAction('+id+\',activate\')">▶ Активировать</button>'}
+      </div>
+      ${a.recent_leads?.length?`
+        <div class="card-title" style="margin-top:16px">Последние лиды</div>
+        ${a.recent_leads.map(l=>`<div class="list-item" onclick="showLeadDetail(${l.id})">
+          <div class="list-left"><div class="list-name">${l.display_name}</div>
+          <div class="list-sub">${l.message_count} сообщ.</div></div>
+          ${stageBadge(l.stage)}</div>`).join('')}`:''}
+    `);
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+async function accAction(id,action){
+  try{
+    await api('/accounts/'+id+'/'+action,{method:'POST'});
+    toast(action==='pause'?'Пауза':'Активирован');
+    closeModal();loadAccounts();loadDashboard();
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+// --- Campaigns ---
+async function loadCampaigns(){
+  try{
+    const r=await fetch(API+'/campaigns',{headers:{'Content-Type':'application/json'}});
+    // campaigns endpoint may not exist yet, handle gracefully
+    if(!r.ok){document.getElementById('campaigns-list').innerHTML='<div class="empty"><div class="empty-icon">📊</div>Нет кампаний</div>';return}
+    _campaigns = await r.json();
+    const el = document.getElementById('campaigns-list');
+    el.innerHTML = _campaigns.length
+      ? _campaigns.map(c=>`<div class="card" onclick="showCampaignDetail(${c.id})" style="cursor:pointer">
+          <div class="list-name">${c.name}</div>
+          <div class="list-sub" style="margin-top:4px">${c.use_ai?'🤖 AI':'📝 Скрипт'} · ${c.offer_text?.substring(0,50)||'—'}...</div>
+        </div>`).join('')
+      : '<div class="empty"><div class="empty-icon">📊</div>Нет кампаний</div>';
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+function showAddCampaign(){
+  openModal('Новая кампания',`
+    <div class="field"><label>Название</label><input id="cmp-name"></div>
+    <div class="field"><label>Оффер</label><textarea id="cmp-offer"></textarea></div>
+    <div class="field"><label>Ссылка</label><input id="cmp-link" placeholder="https://..."></div>
+    <div class="toggle-row"><span>AI прогрев</span><div class="toggle on" id="cmp-ai" onclick="this.classList.toggle('on')"></div></div>
+    <div class="field"><label>System prompt (AI)</label><textarea id="cmp-prompt"></textarea></div>
+    <button class="btn btn-primary" onclick="doCreateCampaign()">Создать</button>
+  `);
+}
+
+async function doCreateCampaign(){
+  try{
+    await api('/campaigns',{method:'POST',body:JSON.stringify({
+      name:document.getElementById('cmp-name').value,
+      offer_text:document.getElementById('cmp-offer').value,
+      offer_link:document.getElementById('cmp-link').value,
+      use_ai:document.getElementById('cmp-ai').classList.contains('on'),
+      ai_system_prompt:document.getElementById('cmp-prompt').value,
+      warmup_script:[]
+    })});
+    closeModal();toast('Кампания создана');loadCampaigns();
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+async function showCampaignDetail(id){
+  const c=_campaigns.find(x=>x.id===id);
+  if(!c) return;
+  openModal(c.name,`
+    <div class="field"><label>Оффер</label><div style="font-size:14px">${c.offer_text||'—'}</div></div>
+    <div class="field"><label>Ссылка</label><div style="font-size:14px">${c.offer_link||'—'}</div></div>
+    <div style="margin:8px 0">AI: ${c.use_ai?'✅':'❌'}</div>
+    ${c.ai_system_prompt?`<div class="field"><label>Промпт</label><div style="font-size:13px;color:var(--dim)">${c.ai_system_prompt}</div></div>`:''}
+  `);
+}
+
+// --- Leads ---
+async function loadLeads(){
+  try{
+    _leads = await api('/leads');
+    renderLeads();
+    document.querySelectorAll('#lead-tabs .tab').forEach(t=>{
+      t.onclick=()=>{
+        document.querySelectorAll('#lead-tabs .tab').forEach(x=>x.classList.remove('active'));
+        t.classList.add('active');
+        _leadFilter=t.dataset.stage;
+        renderLeads();
+      };
+    });
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+function renderLeads(){
+  const filtered=_leadFilter==='all'?_leads:_leads.filter(l=>l.stage===_leadFilter);
+  const el=document.getElementById('leads-list');
+  el.innerHTML=filtered.length
+    ? filtered.map(l=>`<div class="card list-item" onclick="showLeadDetail(${l.id})" style="cursor:pointer">
+        <div class="list-left">
+          <div class="list-name">${l.display_name||l.tg_username||'#'+l.tg_user_id}</div>
+          <div class="list-sub">${l.account_label||l.account_phone} · ${l.message_count} сообщ.</div>
+        </div>
+        ${stageBadge(l.stage)}
+      </div>`).join('')
+    : '<div class="empty"><div class="empty-icon">💬</div>Нет лидов</div>';
+}
+
+async function showLeadDetail(id){
+  try{
+    const l=await api('/leads/'+id);
+    openModal(l.display_name||l.tg_username,`
+      <div style="margin-bottom:8px">${stageBadge(l.stage)} · ${l.message_count} сообщений</div>
+      <div style="font-size:12px;color:var(--dim);margin-bottom:12px">${l.account_label||l.account_phone}</div>
+      <div style="max-height:300px;overflow-y:auto;margin-bottom:12px" id="lead-messages">
+        ${(l.messages||[]).map(m=>`
+          <div style="margin-bottom:8px;text-align:${m.direction==='out'?'right':'left'}">
+            <div style="display:inline-block;max-width:85%;padding:8px 12px;border-radius:12px;font-size:13px;
+              background:${m.direction==='out'?'var(--accent)':'var(--border)'}">
+              ${m.text}
+            </div>
+            <div style="font-size:10px;color:var(--dim);margin-top:2px">${new Date(m.created_at).toLocaleTimeString('ru')}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div style="display:flex;gap:8px">
+        <input id="lead-msg" style="flex:1;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text)" placeholder="Сообщение...">
+        <button class="btn btn-primary btn-sm" onclick="sendLeadMsg(${id})">➤</button>
+      </div>
+    `);
+    const mc=document.getElementById('lead-messages');
+    if(mc) mc.scrollTop=mc.scrollHeight;
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+async function sendLeadMsg(id){
+  const inp=document.getElementById('lead-msg');
+  if(!inp.value.trim()) return;
+  try{
+    await api('/leads/'+id+'/messages',{method:'POST',body:JSON.stringify({text:inp.value})});
+    toast('Отправлено');
+    showLeadDetail(id);
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+// --- Settings ---
+async function loadSettings(){
+  try{
+    const [tpl,flt] = await Promise.all([api('/templates'),api('/filters')]);
+    _templates=tpl;_filters=flt;
+    document.getElementById('templates-list').innerHTML = tpl.length
+      ? tpl.map(t=>`<div class="list-item">
+          <div class="list-left"><div class="list-name">${t.name}</div>
+          <div class="list-sub">${t.gender}, ${t.age}, ${t.city}</div></div>
+        </div>`).join('')
+      : '<div style="font-size:13px;color:var(--dim)">Нет шаблонов</div>';
+    document.getElementById('filters-list').innerHTML = flt.length
+      ? flt.map(f=>`<div class="list-item">
+          <div class="list-left"><div class="list-name">${f.name}</div>
+          <div class="list-sub">${f.min_age}-${f.max_age} лет, стоп: ${(f.skip_keywords||[]).join(', ')}</div></div>
+          <span class="badge ${f.is_active?'badge-green':'badge-dim'}">${f.is_active?'вкл':'выкл'}</span>
+        </div>`).join('')
+      : '<div style="font-size:13px;color:var(--dim)">Нет фильтров</div>';
+    // Anti-shadow
+    try{
+      const as=await api('/settings/anti-shadow');
+      document.getElementById('antishadow-cfg').innerHTML=`
+        <div class="list-item"><div class="list-left"><div class="list-name">Макс лайков/день</div></div><div>${as.max_likes_per_day||'—'}</div></div>
+        <div class="list-item"><div class="list-left"><div class="list-name">Пауза (сек)</div></div><div>${as.pause_between_likes||'—'}</div></div>
+      `;
+    }catch(_){document.getElementById('antishadow-cfg').innerHTML='<div style="font-size:13px;color:var(--dim)">Не настроено</div>'}
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+function showAddTemplate(){
+  openModal('Новый шаблон',`
+    <div class="field"><label>Имя</label><input id="tpl-name"></div>
+    <div class="field"><label>Пол</label><select id="tpl-gender"><option value="female">Женский</option><option value="male">Мужской</option></select></div>
+    <div class="field"><label>Возраст</label><input id="tpl-age" type="number" value="23"></div>
+    <div class="field"><label>Город</label><input id="tpl-city" value="Москва"></div>
+    <div class="field"><label>Био</label><textarea id="tpl-bio"></textarea></div>
+    <button class="btn btn-primary" onclick="doCreateTemplate()">Создать</button>
+  `);
+}
+
+async function doCreateTemplate(){
+  try{
+    await api('/templates',{method:'POST',body:JSON.stringify({
+      name:document.getElementById('tpl-name').value,
+      gender:document.getElementById('tpl-gender').value,
+      age:parseInt(document.getElementById('tpl-age').value),
+      city:document.getElementById('tpl-city').value,
+      bio:document.getElementById('tpl-bio').value,
+      looking_for:document.getElementById('tpl-gender').value==='female'?'male':'female'
+    })});
+    closeModal();toast('Шаблон создан');loadSettings();
+  }catch(e){toast('Ошибка: '+e.message)}
+}
+
+// --- Modal ---
+function openModal(title,html){
+  document.getElementById('modal-content').innerHTML=`
+    <div class="modal-header"><h3>${title}</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+    ${html}`;
+  document.getElementById('modal-bg').classList.add('show');
+}
+function closeModal(){document.getElementById('modal-bg').classList.remove('show')}
+
+// --- Init ---
+loadDashboard();
+</script>
+</body>
+</html>

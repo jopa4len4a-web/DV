@@ -106,6 +106,10 @@ app.add_middleware(
 app.include_router(router)
 app.mount("/uploads", StaticFiles(directory=str(ROOT / "uploads")), name="uploads")
 
+static_dir = ROOT / "static"
+static_dir.mkdir(exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(static_dir), html=True), name="static")
+
 
 @app.get("/health")
 async def health():
