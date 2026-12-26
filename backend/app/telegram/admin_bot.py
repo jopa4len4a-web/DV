@@ -163,8 +163,10 @@ async def _screen_accounts() -> tuple[str, InlineKeyboardMarkup]:
 
     if not rows:
         return (
-            "Аккаунтов пока нет.\n\nДобавьте их в веб-панели.",
-            _back_kb(),
+            "Аккаунтов пока нет.\n\nНажмите «Добавить» ниже.",
+            _back_kb(
+                [InlineKeyboardButton("➕ Добавить", callback_data="acc:add")]
+            ),
         )
 
     icon = {"active": "🟢", "paused": "⏸", "shadow": "⚠️", "banned": "⛔", "connecting": "⏳"}
@@ -528,7 +530,7 @@ async def _screen_campaigns() -> tuple[str, InlineKeyboardMarkup]:
     if not rows:
         return (
             "<b>Кампании</b>\n\nКампаний пока нет.\n"
-            "Создайте кампанию в веб-панели или нажмите «Создать».",
+            "Нажмите «Создать» чтобы добавить кампанию.",
             _back_kb(
                 [InlineKeyboardButton("➕ Создать", callback_data="camp:new")]
             ),
@@ -871,6 +873,12 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
                 note = "Воркер запущен"
             screen = await _screen_home()
 
+        elif data == "acc:add":
+            note = (
+                "📱 <b>Добавление аккаунта</b>\n\n"
+                "Отправьте номер телефона в формате:\n"
+                "<code>+79001234567</code>"
+            )
         elif data.startswith("acc:"):
             parts = data.split(":")
             aid = int(parts[1])
