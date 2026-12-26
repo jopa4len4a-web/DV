@@ -205,4 +205,9 @@ if exist "%USERPROFILE%\AppData\Local\Ollama\ollama.exe" (
     set "OLLAMA_FOUND=1"
     goto :eof
 )
+if exist "%USERPROFILE%\AppData\Local\Programs\Ollama\ollama.exe" (
+    set "PATH=%USERPROFILE%\AppData\Local\Programs\Ollama;!PATH!"
+    set "OLLAMA_FOUND=1"
+    goto :eof
+)
 goto :eof
