@@ -190,24 +190,20 @@ exit /b 0
 :find_ollama
 set "OLLAMA_FOUND=0"
 where ollama >nul 2>&1 && set "OLLAMA_FOUND=1" && goto :eof
-if exist "%LOCALAPPDATA%\Programs\Ollama\ollama.exe" (
-    set "PATH=%LOCALAPPDATA%\Programs\Ollama;!PATH!"
-    set "OLLAMA_FOUND=1"
-    goto :eof
-)
-if exist "%ProgramFiles%\Ollama\ollama.exe" (
-    set "PATH=%ProgramFiles%\Ollama;!PATH!"
-    set "OLLAMA_FOUND=1"
-    goto :eof
-)
-if exist "%USERPROFILE%\AppData\Local\Ollama\ollama.exe" (
-    set "PATH=%USERPROFILE%\AppData\Local\Ollama;!PATH!"
-    set "OLLAMA_FOUND=1"
-    goto :eof
-)
-if exist "%USERPROFILE%\AppData\Local\Programs\Ollama\ollama.exe" (
-    set "PATH=%USERPROFILE%\AppData\Local\Programs\Ollama;!PATH!"
-    set "OLLAMA_FOUND=1"
-    goto :eof
+:: Перебираем все известные пути установки Ollama
+for %%D in (
+    "%LOCALAPPDATA%\Programs\Ollama"
+    "%LOCALAPPDATA%\Ollama"
+    "%USERPROFILE%\AppData\Local\Programs\Ollama"
+    "%USERPROFILE%\AppData\Local\Ollama"
+    "%ProgramFiles%\Ollama"
+    "C:\Users\Administrator\AppData\Local\Programs\Ollama"
+    "C:\Ollama"
+) do (
+    if exist "%%~D\ollama.exe" (
+        set "PATH=%%~D;!PATH!"
+        set "OLLAMA_FOUND=1"
+        goto :eof
+    )
 )
 goto :eof
