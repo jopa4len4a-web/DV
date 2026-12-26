@@ -1,0 +1,41 @@
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+      - ./sessions:/app/sessions
+      - ./uploads:/app/uploads
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: https://daivinchik.arix.vu
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: https://daivinchik.arix.vu
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3002:3000"
+
+  panel-bot:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    command: python -m app.telegram.miniapp_bot
+    depends_on:
+      backend:
+        condition: service_healthy
