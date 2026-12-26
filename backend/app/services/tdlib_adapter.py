@@ -1,0 +1,628 @@
+"""Adapter: TDLib (aiotdlib) → Telethon-like interface.
+
+Provides TdlibSession (drop-in for TelegramClient) and TdlibMessage
+(drop-in for telethon.tl.custom.message.Message) so DaivinchikClient
+needs minimal changes.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from aiotdlib import Client as TdClient
+from aiotdlib.api import types as td
+
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# TdlibMessage — mimics telethon Message
+# ---------------------------------------------------------------------------
+
+@dataclass
+class _ButtonRow:
+    """Single button row for TdlibMessage.buttons compatibility."""
+    _buttons: list[TdlibButton]
+
+    def __iter__(self):
+        return iter(self._buttons)
+
+    def __len__(self):
+        return len(self._buttons)
+
+
+class TdlibButton:
+    """Single button — mimics Telethon's MessageButton."""
+
+    def __init__(
+        self,
+        text: str,
+        data: bytes | None,
+        kind: str,
+        *,
+        session: TdlibSession | None = None,
+        chat_id: int = 0,
+        msg_id: int = 0,
+    ):
+        self.text = text
+        self.data = data
+        self.kind = kind  # "inline" | "reply"
+        self._session = session
+        self._chat_id = chat_id
+        self._msg_id = msg_id
+
+    async def click(self, *, share_phone: bool = False) -> None:
+        if not self._session:
+            raise RuntimeError("Button not bound to session")
+        if self.kind == "inline" and self.data is not None:
+            await self._session._click_inline(self._chat_id, self._msg_id, self.data)
+        elif share_phone:
+            await self._session._share_phone(self._chat_id)
+        else:
+            # Reply keyboard — just send the text
+            await self._session.send_message(self._chat_id, self.text)
+
+
+class TdlibMessage:
+    """Mimics telethon.tl.custom.message.Message for DaivinchikClient."""
+
+    def __init__(
+        self,
+        td_msg: td.Message,
+        *,
+        session: TdlibSession | None = None,
+    ):
+        self._td = td_msg
+        self._session = session
+        self.id = td_msg.id
+        self.sender_id = self._extract_sender_id()
+
+    def _extract_sender_id(self) -> int | None:
+        s = self._td.sender_id
+        if isinstance(s, td.MessageSenderUser):
+            return s.user_id
+        if isinstance(s, td.MessageSenderChat):
+            return s.chat_id
+        return None
+
+    @property
+    def message(self) -> str:
+        return self._extract_text()
+
+    @property
+    def raw_text(self) -> str:
+        return self._extract_text()
+
+    def _extract_text(self) -> str:
+        c = self._td.content
+        if isinstance(c, td.MessageText):
+            return c.text.text if c.text else ""
+        if isinstance(c, td.MessagePhoto):
+            return c.caption.text if c.caption else ""
+        if isinstance(c, td.MessageVideo):
+            return c.caption.text if c.caption else ""
+        if isinstance(c, td.MessageDocument):
+            return c.caption.text if c.caption else ""
+        if isinstance(c, td.MessageContact):
+            return f"{c.contact.first_name} {c.contact.last_name}".strip()
+        return ""
+
+    @property
+    def is_private(self) -> bool:
+        return True  # We only deal with private chats
+
+    @property
+    def reply_markup(self) -> Any:
+        return self._td.reply_markup
+
+    @property
+    def buttons(self) -> list[_ButtonRow] | None:
+        rm = self._td.reply_markup
+        if rm is None:
+            return None
+        rows: list[_ButtonRow] = []
+        if isinstance(rm, td.ReplyMarkupInlineKeyboard):
+            for row in rm.rows:
+                btns = []
+                for btn in row:
+                    data = None
+                    kind = "inline"
+                    if isinstance(btn.type_, td.InlineKeyboardButtonTypeCallback):
+                        data = btn.type_.data
+                    btns.append(TdlibButton(
+                        text=btn.text,
+                        data=data,
+                        kind=kind,
+                        session=self._session,
+                        chat_id=self._td.chat_id,
+                        msg_id=self.id,
+                    ))
+                rows.append(_ButtonRow(btns))
+        elif isinstance(rm, td.ReplyMarkupShowKeyboard):
+            for row in rm.rows:
+                btns = []
+                for btn in row:
+                    btns.append(TdlibButton(
+                        text=btn.text,
+                        data=None,
+                        kind="reply",
+                        session=self._session,
+                        chat_id=self._td.chat_id,
+                        msg_id=self.id,
+                    ))
+                rows.append(_ButtonRow(btns))
+        return rows if rows else None
+
+    async def click(self, *, data: bytes | None = None) -> None:
+        """Click inline button by data, like Telethon msg.click(data=...)."""
+        if data is not None and self._session:
+            await self._session._click_inline(self._td.chat_id, self.id, data)
+
+    async def get_sender(self) -> _FakeSender | None:
+        if not self._session or not self.sender_id:
+            return None
+        return await self._session._get_sender_info(self.sender_id)
+
+
+@dataclass
+class _FakeSender:
+    """Mimics minimal sender info (Telethon User)."""
+    id: int = 0
+    username: str = ""
+    first_name: str = ""
+    last_name: str = ""
+    phone: str = ""
+    bot: bool = False
+
+
+@dataclass
+class _FakeMe:
+    """Mimics get_me() result."""
+    id: int = 0
+    username: str = ""
+    first_name: str = ""
+    last_name: str = ""
+    phone: str = ""
+    status: Any = None
+
+
+# ---------------------------------------------------------------------------
+# TdlibSession — mimics TelegramClient
+# ---------------------------------------------------------------------------
+
+class TdlibSession:
+    """Wraps aiotdlib.Client to look like a TelegramClient."""
+
+    def __init__(
+        self,
+        session_dir: str,
+        api_id: int,
+        api_hash: str,
+    ):
+        self.session_dir = session_dir
+        self.api_id = api_id
+        self.api_hash = api_hash
+        self._client: TdClient | None = None
+        self._connected = False
+        self._me_id: int = 0
+        self._new_message_handlers: list[Callable] = []
+        self._handler_tasks: list[asyncio.Task] = []
+
+    def is_connected(self) -> bool:
+        return self._connected and self._client is not None
+
+    async def connect(self) -> None:
+        """Start TDLib client and wait for authorization."""
+        os.makedirs(self.session_dir, exist_ok=True)
+
+        self._client = TdClient(
+            api_id=self.api_id,
+            api_hash=str(self.api_hash),
+            database_encryption_key="charmflow",
+            files_directory=os.path.join(self.session_dir, "files"),
+            tdlib_verbosity=0,
+            phone="+0",  # placeholder, real auth is handled separately
+        )
+        # Override database directory
+        self._client._options = {
+            **(self._client._options or {}),
+        }
+
+        # Register new message handler
+        self._client.add_event_handler(
+            self._on_update_new_message,
+            update_type="updateNewMessage",
+        )
+
+        await self._client.start()
+        self._connected = True
+
+        # Get our ID
+        me = await self._client.get_me()
+        self._me_id = me.id
+
+    async def _on_update_new_message(self, client: TdClient, update: td.UpdateNewMessage) -> None:
+        """Route new messages to registered handlers."""
+        msg = TdlibMessage(update.message, session=self)
+        for handler_fn, from_users in self._new_message_handlers:
+            if from_users is not None:
+                sender = msg.sender_id
+                if sender not in from_users:
+                    continue
+            try:
+                await handler_fn(msg)
+            except Exception:
+                logger.debug("Message handler error", exc_info=True)
+
+    def on_new_message(
+        self,
+        handler_fn: Callable,
+        from_users: set[int] | None = None,
+    ) -> None:
+        """Register a handler for new messages (mimics @client.on(events.NewMessage))."""
+        self._new_message_handlers.append((handler_fn, from_users))
+
+    async def disconnect(self) -> None:
+        self._connected = False
+        self._new_message_handlers.clear()
+        if self._client:
+            try:
+                await self._client.stop()
+            except Exception:
+                logger.debug("TDLib stop error", exc_info=True)
+            self._client = None
+
+    async def is_user_authorized(self) -> bool:
+        if not self._client:
+            return False
+        try:
+            me = await self._client.get_me()
+            return me is not None and me.id > 0
+        except Exception:
+            return False
+
+    async def get_me(self) -> _FakeMe:
+        if not self._client:
+            raise RuntimeError("Not connected")
+        me = await self._client.get_me()
+        full = await self._client.get_user_full_info(me.id)
+        phone = getattr(me, "phone_number", "") or ""
+        status = getattr(me, "status", None)
+        return _FakeMe(
+            id=me.id,
+            username=getattr(me, "usernames", None) and me.usernames.editable_username or "",
+            first_name=me.first_name or "",
+            last_name=me.last_name or "",
+            phone=phone,
+            status=status,
+        )
+
+    async def get_entity(self, username: str) -> _FakeSender:
+        """Resolve username or user_id to sender info."""
+        if not self._client:
+            raise RuntimeError("Not connected")
+        uname = username.lstrip("@")
+        chat = await self._client.request(td.SearchPublicChat(username=uname))
+        if isinstance(chat, td.Chat):
+            chat_type = chat.type_
+            user_id = 0
+            if isinstance(chat_type, td.ChatTypePrivate):
+                user_id = chat_type.user_id
+            elif isinstance(chat_type, td.ChatTypeSecret):
+                user_id = chat_type.user_id
+            return _FakeSender(
+                id=user_id or chat.id,
+                username=uname,
+                first_name=chat.title or "",
+                bot=False,
+            )
+        raise RuntimeError(f"Cannot resolve @{uname}")
+
+    async def _get_sender_info(self, user_id: int) -> _FakeSender:
+        if not self._client:
+            return _FakeSender(id=user_id)
+        try:
+            user = await self._client.get_user(user_id)
+            unames = getattr(user, "usernames", None)
+            uname = unames.editable_username if unames else ""
+            return _FakeSender(
+                id=user.id,
+                username=uname or "",
+                first_name=user.first_name or "",
+                last_name=user.last_name or "",
+                phone=getattr(user, "phone_number", "") or "",
+                bot=user.type_.ID == "userTypeBot" if user.type_ else False,
+            )
+        except Exception:
+            return _FakeSender(id=user_id)
+
+    async def send_message(
+        self,
+        chat: int | str,
+        text: str,
+    ) -> TdlibMessage:
+        """Send text message. chat can be user_id, chat_id, or username."""
+        if not self._client:
+            raise RuntimeError("Not connected")
+        chat_id = await self._resolve_chat_id(chat)
+        result = await self._client.send_text(chat_id, text)
+        return TdlibMessage(result, session=self)
+
+    async def get_messages(
+        self,
+        chat: int | str,
+        limit: int = 10,
+        *,
+        ids: int | None = None,
+    ) -> list[TdlibMessage] | TdlibMessage | None:
+        """Get messages from chat. If ids is set, get single message."""
+        if not self._client:
+            raise RuntimeError("Not connected")
+        chat_id = await self._resolve_chat_id(chat)
+
+        if ids is not None:
+            result = await self._client.request(
+                td.GetMessage(chat_id=chat_id, message_id=ids)
+            )
+            if isinstance(result, td.Message):
+                return TdlibMessage(result, session=self)
+            return None
+
+        # Get chat history
+        msgs = []
+        async for msg in self._client.iter_chat_history(chat_id, limit=limit):
+            msgs.append(TdlibMessage(msg, session=self))
+        return msgs
+
+    async def send_file(
+        self,
+        chat: int | str,
+        file: str | td.InputMessageContent,
+        *,
+        caption: str = "",
+    ) -> TdlibMessage | None:
+        """Send a file (photo/document) or contact."""
+        if not self._client:
+            raise RuntimeError("Not connected")
+        chat_id = await self._resolve_chat_id(chat)
+
+        if isinstance(file, str):
+            path = Path(file)
+            if not path.exists():
+                raise RuntimeError(f"File not found: {path}")
+
+            ext = path.suffix.lower()
+            caption_ft = td.FormattedText(text=caption, entities=[]) if caption else None
+
+            if ext in {".jpg", ".jpeg", ".png", ".gif", ".webp"}:
+                content = td.InputMessagePhoto(
+                    photo=td.InputFileLocal(path=str(path)),
+                    caption=caption_ft,
+                )
+            else:
+                content = td.InputMessageDocument(
+                    document=td.InputFileLocal(path=str(path)),
+                    caption=caption_ft,
+                )
+            result = await self._client.request(
+                td.SendMessage(
+                    chat_id=chat_id,
+                    input_message_content=content,
+                )
+            )
+            if isinstance(result, td.Message):
+                return TdlibMessage(result, session=self)
+            return None
+
+        if isinstance(file, td.InputMessageContact):
+            result = await self._client.request(
+                td.SendMessage(
+                    chat_id=chat_id,
+                    input_message_content=file,
+                )
+            )
+            if isinstance(result, td.Message):
+                return TdlibMessage(result, session=self)
+            return None
+
+        return None
+
+    async def _click_inline(
+        self,
+        chat_id: int,
+        msg_id: int,
+        data: bytes,
+    ) -> None:
+        """Click an inline button (callback query)."""
+        if not self._client:
+            return
+        payload = td.CallbackQueryPayloadData(data=data)
+        await self._client.request(
+            td.GetCallbackQueryAnswer(
+                chat_id=chat_id,
+                message_id=msg_id,
+                payload=payload,
+            )
+        )
+
+    async def _share_phone(self, chat_id: int) -> None:
+        """Share our phone contact with a chat."""
+        if not self._client:
+            return
+        me = await self.get_me()
+        phone = me.phone
+        if phone and not phone.startswith("+"):
+            phone = f"+{phone}"
+        if not phone:
+            raise RuntimeError("No phone on account")
+        contact = td.InputMessageContact(
+            contact=td.Contact(
+                phone_number=phone,
+                first_name=me.first_name or "User",
+                last_name=me.last_name or "",
+                vcard="",
+                user_id=me.id,
+            ),
+        )
+        await self._client.request(
+            td.SendMessage(chat_id=chat_id, input_message_content=contact)
+        )
+
+    async def download_profile_photo(
+        self,
+        user: _FakeMe,
+        file: str,
+    ) -> str | None:
+        """Download user's profile photo."""
+        if not self._client:
+            return None
+        try:
+            full = await self._client.get_user_full_info(user.id)
+            photo = getattr(full, "photo", None) or getattr(full, "personal_photo", None)
+            if not photo:
+                return None
+            # Try to get the big photo file
+            big = getattr(photo, "big", None)
+            if not big:
+                return None
+            file_id = getattr(big, "id", None) or getattr(big, "remote", None)
+            if not file_id:
+                return None
+            result = await self._client.request(
+                td.DownloadFile(
+                    file_id=big.id if hasattr(big, "id") else 0,
+                    priority=5,
+                    synchronous=True,
+                )
+            )
+            if isinstance(result, td.File) and result.local and result.local.path_:
+                import shutil
+                shutil.copy2(result.local.path_, file)
+                return file
+        except Exception:
+            logger.debug("Download profile photo failed", exc_info=True)
+        return None
+
+    async def update_profile(
+        self,
+        first_name: str,
+        last_name: str = "",
+        about: str | None = None,
+    ) -> None:
+        """Update profile name and bio."""
+        if not self._client:
+            return
+        await self._client.request(
+            td.SetName(
+                first_name=first_name[:64],
+                last_name=(last_name or "")[:64],
+            )
+        )
+        if about is not None:
+            await self._client.request(
+                td.SetBio(bio=(about or "")[:70])
+            )
+
+    async def upload_profile_photo(self, photo_path: str) -> None:
+        """Upload profile photo."""
+        if not self._client:
+            return
+        p = Path(photo_path)
+        if not p.exists():
+            raise RuntimeError(f"File not found: {p}")
+        await self._client.request(
+            td.SetProfilePhoto(
+                photo=td.InputChatPhotoStatic(
+                    photo=td.InputFileLocal(path=str(p)),
+                ),
+            )
+        )
+
+    async def set_online(self) -> None:
+        """Set online status."""
+        if not self._client:
+            return
+        await self._client.request(td.SetOption(
+            name="online",
+            value=td.OptionValueBoolean(value=True),
+        ))
+
+    async def _resolve_chat_id(self, chat: int | str) -> int:
+        """Resolve username or user_id to chat_id."""
+        if isinstance(chat, int):
+            # In TDLib, chat_id for private chats with users = user_id
+            # But we need to try both: creating a private chat
+            try:
+                result = await self._client.request(
+                    td.CreatePrivateChat(user_id=chat, force=False)
+                )
+                if isinstance(result, td.Chat):
+                    return result.id
+            except Exception:
+                pass
+            return chat
+        # String — username
+        uname = str(chat).lstrip("@")
+        result = await self._client.request(
+            td.SearchPublicChat(username=uname)
+        )
+        if isinstance(result, td.Chat):
+            return result.id
+        raise RuntimeError(f"Cannot resolve chat: {chat}")
+
+    # TDLib authorization helpers for LoginFlow
+    async def send_code_request(self, phone: str) -> dict:
+        """Request auth code (for LoginFlow compatibility)."""
+        if not self._client:
+            raise RuntimeError("Not connected")
+        result = await self._client.request(
+            td.SetAuthenticationPhoneNumber(
+                phone_number=phone,
+                settings=td.PhoneNumberAuthenticationSettings(
+                    allow_flash_call=False,
+                    allow_missed_call=False,
+                    is_current_phone_number=False,
+                ),
+            )
+        )
+        return {"phone_code_hash": "", "type": type("T", (), {"length": 5})()}
+
+    async def sign_in(
+        self,
+        *,
+        code: str = "",
+        password: str = "",
+    ) -> None:
+        """Complete auth with code or 2FA password."""
+        if not self._client:
+            raise RuntimeError("Not connected")
+        if code:
+            await self._client.request(
+                td.CheckAuthenticationCode(code=code)
+            )
+        elif password:
+            await self._client.request(
+                td.CheckAuthenticationPassword(password=password)
+            )
+
+    # Compatibility: __call__ for TDLib requests (like Telethon's client(...))
+    async def __call__(self, request: Any) -> Any:
+        """Forward raw TDLib requests (for compat with Telethon client(...) calls)."""
+        if not self._client:
+            raise RuntimeError("Not connected")
+        return await self._client.request(request)
+
+    # For GetFullUserRequest compat
+    async def get_full_user(self, user_id: int) -> Any:
+        if not self._client:
+            return None
+        return await self._client.get_user_full_info(user_id)
+
+    async def upload_file(self, path: str) -> Any:
+        """For compat — not needed with TDLib (files are sent inline)."""
+        return td.InputFileLocal(path=path)

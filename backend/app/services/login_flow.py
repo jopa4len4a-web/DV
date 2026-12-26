@@ -1,29 +1,20 @@
-"""Интерактивный вход в Telegram: код из приложения или загрузка .session."""
+"""Интерактивный вход в Telegram через TDLib."""
 from __future__ import annotations
 
 import asyncio
 import logging
 import re
+import shutil
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from telethon import TelegramClient
-from telethon.errors import (
-    FloodWaitError,
-    PasswordHashInvalidError,
-    PhoneCodeExpiredError,
-    PhoneCodeInvalidError,
-    PhoneNumberBannedError,
-    PhoneNumberFloodError,
-    PhoneNumberInvalidError,
-    SessionPasswordNeededError,
-)
 
-from app.config import ROOT, get_settings, resolve_session_path
+from app.config import ROOT, get_settings, resolve_session_dir
 from app.db.models import ActivityLog, TgAccount
+from app.services.tdlib_adapter import TdlibSession
 
 logger = logging.getLogger(__name__)
 
@@ -35,9 +26,8 @@ class PendingLogin:
     login_id: str
     label: str
     phone: str
-    phone_code_hash: str
     session_stem: str
-    client: TelegramClient
+    client: TdlibSession
     created_at: datetime = field(default_factory=datetime.utcnow)
     code_length: int = 5
 
@@ -75,46 +65,41 @@ class LoginFlow:
         api_id, api_hash = self._require_api()
 
         stem = unique_session_stem(name)
-        path = resolve_session_path(stem)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        client = TelegramClient(str(path), api_id, api_hash)
+        session_dir = resolve_session_dir(stem)
+        client = TdlibSession(api_id, api_hash, str(session_dir))
         try:
             await client.connect()
             if await client.is_user_authorized():
                 await client.disconnect()
                 raise ValueError("Эта сессия уже авторизована — выберите другое название")
-            sent = await client.send_code_request(normalized)
+            await client.send_code_request(normalized)
         except Exception:
             try:
                 await client.disconnect()
             except Exception:
                 pass
-            _remove_session_files(path)
+            _remove_session_dir(session_dir)
             raise
 
-        length = int(getattr(getattr(sent, "type", None), "length", None) or 5)
         login_id = uuid.uuid4().hex
         self._pending[login_id] = PendingLogin(
             login_id=login_id,
             label=name,
             phone=normalized,
-            phone_code_hash=sent.phone_code_hash,
             session_stem=stem,
             client=client,
-            code_length=max(4, min(length, 8)),
         )
         return {
             "login_id": login_id,
             "phone": normalized,
             "phone_masked": mask_phone(normalized),
-            "code_length": self._pending[login_id].code_length,
+            "code_length": 5,
         }
 
     async def resend(self, login_id: str) -> dict:
         item = self._require(login_id)
         async with self._lock(login_id):
-            sent = await item.client.send_code_request(item.phone)
-            item.phone_code_hash = sent.phone_code_hash
+            await item.client.send_code_request(item.phone)
             item.created_at = datetime.utcnow()
         return {"ok": True, "phone_masked": mask_phone(item.phone)}
 
@@ -128,15 +113,14 @@ class LoginFlow:
 
         async with self._lock(login_id):
             try:
-                await item.client.sign_in(
-                    phone=item.phone,
-                    code=digits,
-                    phone_code_hash=item.phone_code_hash,
-                )
-            except SessionPasswordNeededError:
-                if not password:
-                    return {"ok": False, "needs_password": True}
-                await item.client.sign_in(password=password)
+                await item.client.sign_in(code=digits)
+            except Exception as e:
+                if "PASSWORD_REQUIRED" in str(e) or "password" in str(e).lower():
+                    if not password:
+                        return {"ok": False, "needs_password": True}
+                    await item.client.sign_in(password=password)
+                else:
+                    raise
             account = await self._commit_client(db, item)
             await self._drop(login_id, disconnect=False)
             return {"ok": True, "needs_password": False, "account": account}
@@ -151,71 +135,12 @@ class LoginFlow:
             await self._drop(login_id, disconnect=False)
             return {"ok": True, "account": account}
 
-    async def import_session(
-        self, db: AsyncSession, label: str, data: bytes, filename: str
-    ) -> TgAccount:
-        name = label.strip()
-        if not name:
-            raise ValueError("Укажите название аккаунта")
-        ext = Path(filename or "account.session").suffix.lower()
-        if ext not in {".session", ""}:
-            raise ValueError("Нужен файл Telethon-сессии (.session)")
-        if not data or len(data) < 32:
-            raise ValueError("Файл сессии пустой или повреждён")
-        if len(data) > 8 * 1024 * 1024:
-            raise ValueError("Файл сессии слишком большой")
-
-        api_id, api_hash = self._require_api()
-        stem = unique_session_stem(name)
-        path = resolve_session_path(stem)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        session_file = Path(str(path) + ".session")
-        session_file.write_bytes(data)
-
-        client = TelegramClient(str(path), api_id, api_hash)
-        try:
-            await asyncio.wait_for(client.connect(), timeout=12)
-            if not await client.is_user_authorized():
-                raise ValueError(
-                    "Сессия не авторизована. Войдите по номеру или возьмите актуальный .session"
-                )
-            me = await client.get_me()
-        except Exception:
-            try:
-                await client.disconnect()
-            except Exception:
-                pass
-            _remove_session_files(path)
-            raise
-        await client.disconnect()
-
-        phone = ""
-        if getattr(me, "phone", None):
-            phone = "+" + re.sub(r"\D", "", str(me.phone))
-        account = TgAccount(
-            label=name,
-            phone=phone,
-            session_path=f"sessions/{stem}",
-            status="idle",
-        )
-        db.add(account)
-        db.add(
-            ActivityLog(
-                level="info",
-                source="accounts",
-                message=f"Сессия импортирована: {name}",
-            )
-        )
-        await db.flush()
-        await db.refresh(account)
-        return account
-
     async def cancel(self, login_id: str) -> None:
         item = self._pending.get(login_id)
         if not item:
             return
         await self._drop(login_id, disconnect=True)
-        _remove_session_files(resolve_session_path(item.session_stem))
+        _remove_session_dir(resolve_session_dir(item.session_stem))
 
     def _require(self, login_id: str) -> PendingLogin:
         item = self._pending.get(login_id)
@@ -282,44 +207,40 @@ def unique_session_stem(label: str) -> str:
     base = re.sub(r"[^a-zA-Z0-9_-]+", "-", (label or "").lower()).strip("-")[:32] or "acc"
     stem = base
     n = 2
-    while (ROOT / "sessions" / f"{stem}.session").exists():
+    while (ROOT / "sessions" / stem).exists():
         stem = f"{base}-{n}"
         n += 1
     return stem
 
 
-def _remove_session_files(path: Path) -> None:
-    for p in (
-        Path(str(path) + ".session"),
-        Path(str(path) + ".session-journal"),
-        path.with_suffix(".session"),
-    ):
-        try:
-            p.unlink(missing_ok=True)
-        except OSError:
-            pass
+def _remove_session_dir(path: Path) -> None:
+    try:
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+    except OSError:
+        pass
 
 
-def describe_telethon_error(exc: Exception) -> tuple[str, str]:
+def describe_auth_error(exc: Exception) -> tuple[str, str]:
     """(code, message) для HTTP-ответа."""
-    if isinstance(exc, InvalidCode) or isinstance(exc, PhoneCodeInvalidError):
+    if isinstance(exc, InvalidCode):
         return "invalid_code", "Неверный код"
-    if isinstance(exc, PhoneCodeExpiredError):
+    text = str(exc).strip() or exc.__class__.__name__
+    low = text.lower()
+    if "invalid" in low and "code" in low:
+        return "invalid_code", "Неверный код"
+    if "expired" in low:
         return "expired", "Код устарел — запросите новый"
-    if isinstance(exc, PhoneNumberInvalidError):
+    if "invalid" in low and "phone" in low:
         return "bad_phone", "Некорректный номер телефона"
-    if isinstance(exc, PhoneNumberBannedError):
+    if "banned" in low:
         return "banned", "Этот номер заблокирован в Telegram"
-    if isinstance(exc, PhoneNumberFloodError):
+    if "flood" in low:
         return "flood", "Слишком много попыток. Подождите и попробуйте снова"
-    if isinstance(exc, FloodWaitError):
-        sec = getattr(exc, "seconds", None) or 30
-        return "flood", f"Telegram просит подождать {sec} сек."
-    if isinstance(exc, PasswordHashInvalidError):
+    if "password" in low:
         return "bad_password", "Неверный облачный пароль"
     if isinstance(exc, KeyError):
         return "expired", str(exc)
-    text = str(exc).strip() or exc.__class__.__name__
     return "error", text[:300]
 
 

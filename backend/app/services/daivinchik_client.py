@@ -1,4 +1,4 @@
-"""Telethon client for Leonardo Daivinchik (@leomatchbot) automation."""
+"""TDLib client for Leonardo Daivinchik (@leomatchbot) automation."""
 from __future__ import annotations
 
 import asyncio
@@ -7,10 +7,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from telethon import TelegramClient, events
-from telethon.tl.custom.message import Message
-
 from app.config import get_settings
+from app.services.tdlib_adapter import TdlibSession, TdlibMessage as Message, TdlibButton
 from app.services.bot_parser import (
     ACK_FALLBACK_TEXTS,
     BTN_ACCEPT,
@@ -72,7 +70,7 @@ class SwipeResult:
 
 
 class DaivinchikClient:
-    """User-account Telethon session talking to Daivinchik bot."""
+    """User-account TDLib session talking to Daivinchik bot."""
 
     def __init__(self, session_path: str, bot_username: str | None = None) -> None:
         s = get_settings()
@@ -80,8 +78,9 @@ class DaivinchikClient:
         self.bot = (bot_username or s.daivinchik_bot).lstrip("@")
         self.api_id = s.telegram_api_id
         self.api_hash = s.telegram_api_hash
-        self._client: TelegramClient | None = None
+        self._client: TdlibSession | None = None
         self._bot_id: int | None = None
+        self._bot_chat_id: int | None = None
         self.state = BotState()
         self._bot_queue: asyncio.Queue[Message] = asyncio.Queue()
         self._dm_queue: asyncio.Queue[tuple[int, str, str]] = asyncio.Queue()
@@ -90,54 +89,44 @@ class DaivinchikClient:
     async def connect(self) -> None:
         if not self.api_id or not self.api_hash:
             raise RuntimeError("TELEGRAM_API_ID and TELEGRAM_API_HASH required")
-        from app.config import resolve_session_path
+        from app.config import resolve_session_dir
 
-        path = resolve_session_path(self.session_path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        session_file = Path(str(path) + ".session")
-        if not session_file.exists():
+        session_dir = resolve_session_dir(self.session_path)
+        if not Path(session_dir).exists():
             raise RuntimeError("Сессия Telegram недоступна")
-        self._client = TelegramClient(str(path), self.api_id, self.api_hash)
-        # SQLite session: ждать при busy вместо мгновенного database is locked
-        try:
-            conn = getattr(self._client.session, "_conn", None)
-            if conn is not None:
-                conn.execute("PRAGMA busy_timeout=30000")
-        except Exception:
-            pass
+
+        self._client = TdlibSession(session_dir, self.api_id, self.api_hash)
         await self._client.connect()
-        try:
-            conn = getattr(self._client.session, "_conn", None)
-            if conn is not None:
-                conn.execute("PRAGMA busy_timeout=30000")
-        except Exception:
-            pass
+
         if not await self._client.is_user_authorized():
             raise RuntimeError("Сессия Telegram не авторизована")
 
         entity = await self._client.get_entity(self.bot)
         self._bot_id = entity.id
+        # Get chat_id for the bot (needed for TDLib message fetching)
+        self._bot_chat_id = await self._client._resolve_chat_id(entity.id)
         bot_id = self._bot_id
 
-        @self._client.on(events.NewMessage(from_users=bot_id))
-        async def _on_bot(event: events.NewMessage.Event) -> None:
-            await self._bot_queue.put(event.message)
-            sig = detect_signal(event.raw_text or "")
+        async def _on_bot(msg: Message) -> None:
+            await self._bot_queue.put(msg)
+            sig = detect_signal(msg.raw_text or "")
             if sig:
                 self.state.last_signal = sig
 
-        @self._client.on(events.NewMessage(incoming=True))
-        async def _on_dm(event: events.NewMessage.Event) -> None:
-            if not event.is_private or not event.sender_id:
+        async def _on_dm(msg: Message) -> None:
+            if not msg.sender_id:
                 return
-            if event.sender_id == bot_id:
+            if msg.sender_id == bot_id:
                 return
-            sender = await event.get_sender()
+            sender = await msg.get_sender()
             if sender and getattr(sender, "bot", False):
                 return
             uname = getattr(sender, "username", "") or ""
-            display = uname or getattr(sender, "first_name", "") or str(event.sender_id)
-            await self._dm_queue.put((event.sender_id, display, event.raw_text or ""))
+            display = uname or getattr(sender, "first_name", "") or str(msg.sender_id)
+            await self._dm_queue.put((msg.sender_id, display, msg.raw_text or ""))
+
+        self._client.on_new_message(_on_bot, from_users={bot_id})
+        self._client.on_new_message(_on_dm)
 
         logger.debug("Connected session %s → @%s", self.session_path, self.bot)
 
@@ -146,17 +135,10 @@ class DaivinchikClient:
             try:
                 await self._client.disconnect()
             finally:
-                # Закрыть SQLite session явно — иначе Windows держит .session-journal
-                try:
-                    session = getattr(self._client, "session", None)
-                    if session is not None and hasattr(session, "close"):
-                        session.close()
-                except Exception:
-                    pass
                 self._client = None
 
     @property
-    def client(self) -> TelegramClient:
+    def client(self) -> TdlibSession:
         if not self._client:
             raise RuntimeError("Client not connected")
         return self._client
@@ -170,7 +152,7 @@ class DaivinchikClient:
 
     async def send_bot(self, text: str) -> Message:
         await self._drain_queue()
-        msg = await self.client.send_message(self.bot, text)
+        msg = await self.client.send_message(self._bot_chat_id or self.bot, text)
         await asyncio.sleep(1.0 + len(text) * 0.01)
         return msg
 
@@ -199,26 +181,8 @@ class DaivinchikClient:
             deadline = loop.time() + idle
         return latest
 
-    def _buttons_from_markup(self, markup) -> list[tuple[str, bytes | None, str]]:
-        out: list[tuple[str, bytes | None, str]] = []
-        if not markup:
-            return out
-        rows = getattr(markup, "rows", None) or []
-        is_inline = "Inline" in markup.__class__.__name__
-        for row in rows:
-            for btn in getattr(row, "buttons", []) or []:
-                text = getattr(btn, "text", None) or ""
-                if not isinstance(text, str):
-                    text = getattr(text, "text", "") or str(text or "")
-                data = getattr(btn, "data", None)
-                if is_inline and data is not None:
-                    out.append((text, data, "inline"))
-                else:
-                    out.append((text, None, "reply"))
-        return out
-
     def _all_buttons(self, msg: Message) -> list[tuple[str, bytes | None, str]]:
-        """Кнопки сообщения: Telethon .buttons + reply_markup."""
+        """Кнопки сообщения из reply_markup (TDLib)."""
         out: list[tuple[str, bytes | None, str]] = []
         seen: set[str] = set()
 
@@ -241,13 +205,14 @@ class DaivinchikClient:
         except Exception:
             logger.debug("msg.buttons parse failed", exc_info=True)
 
-        for text, data, kind in self._buttons_from_markup(getattr(msg, "reply_markup", None)):
-            add(text, data, kind)
         return out
 
     async def _recent_bot_messages(self, limit: int = 8) -> list[Message]:
-        msgs = await self.client.get_messages(self.bot, limit=limit)
-        return [m for m in msgs if m]
+        chat = self._bot_chat_id or self.bot
+        msgs = await self.client.get_messages(chat, limit=limit)
+        if isinstance(msgs, list):
+            return [m for m in msgs if m]
+        return [msgs] if msgs else []
 
     async def _refresh_message(self, msg: Message | None) -> Message | None:
         """Перечитывает сообщение из истории — на NewMessage часто нет reply-клавиатуры."""
@@ -256,7 +221,8 @@ class DaivinchikClient:
         try:
             mid = getattr(msg, "id", None)
             if mid is not None:
-                fetched = await self.client.get_messages(self.bot, ids=mid)
+                chat = self._bot_chat_id or self.bot
+                fetched = await self.client.get_messages(chat, ids=mid)
                 if fetched:
                     return fetched
         except Exception:
@@ -333,7 +299,7 @@ class DaivinchikClient:
     async def _press_button(
         self, msg: Message, text: str, data: bytes | None, kind: str
     ) -> bool:
-        """Жмёт кнопку. Для reply — сначала btn.click(), текст только как запасной вариант."""
+        """Жмёт кнопку. Для inline — callback query, для reply — отправка текста."""
         try:
             if kind == "inline" and data is not None:
                 await msg.click(data=data)
@@ -351,7 +317,7 @@ class DaivinchikClient:
                         return True
         except Exception:
             logger.debug("btn.click failed for %r", text, exc_info=True)
-        # ReplyKeyboard: отправка текста кнопки = нажатие (только если это не меню 1/2/start)
+        # ReplyKeyboard: отправка текста кнопки = нажатие
         try:
             await self.send_bot(text)
             await asyncio.sleep(1.2)
@@ -1160,7 +1126,8 @@ class DaivinchikClient:
             seen.add(key)
             if fp.exists():
                 logger.info("Send photo once: %s", fp.name)
-                await self.client.send_file(self.bot, str(fp))
+                chat_id = self._bot_chat_id or await self.client._resolve_chat_id(self.bot)
+                await self.client.send_file(chat_id, str(fp))
                 await asyncio.sleep(2.0)
                 sent = True
                 break
@@ -1177,24 +1144,12 @@ class DaivinchikClient:
         return True
 
     async def _share_phone_contact(self, msg: Message) -> bool:
-        """Жмёт Telegram-кнопку request_phone или шлёт контакт — НЕ текст кнопки."""
-        from telethon.tl.types import ButtonTypeRequestPhone, InputMediaContact
+        """Шлёт контакт через TDLib InputMessageContact."""
+        from aiotdlib.api import types as td
 
         msg = await self._refresh_message(msg) or msg
 
-        def _is_request_phone(btn_obj) -> bool:
-            if btn_obj is None:
-                return False
-            if getattr(btn_obj, "request_phone", False):
-                return True
-            btype = getattr(btn_obj, "type", None)
-            if btype is None:
-                return False
-            if isinstance(btype, ButtonTypeRequestPhone):
-                return True
-            return "RequestPhone" in type(btype).__name__
-
-        # 1) Настоящий клик по request_phone (Telethon MessageButton.click шлёт контакт)
+        # Ищем кнопку request_phone и пробуем кликнуть
         candidates = [msg]
         try:
             candidates.extend(await self._recent_bot_messages(8))
@@ -1207,39 +1162,20 @@ class DaivinchikClient:
             for row in rows:
                 for btn in row:
                     text = (getattr(btn, "text", "") or "").strip()
-                    raw_btn = getattr(btn, "button", None)
-                    is_req = _is_request_phone(btn) or _is_request_phone(raw_btn)
                     looks_phone = bool(
                         re.search(r"номер|телефон|phone|contact", text, re.I)
                     )
-                    if not (is_req or looks_phone):
+                    if not looks_phone:
                         continue
                     try:
-                        logger.info(
-                            "Click phone button: %r request_phone=%s", text, is_req
-                        )
-                        # Telethon: для ButtonTypeRequestPhone нужен share_phone=True
+                        logger.info("Click phone button: %r", text)
                         await btn.click(share_phone=True)
                         await asyncio.sleep(2.0)
                         return True
-                    except TypeError:
-                        # Старый Telethon без share_phone
-                        try:
-                            await btn.click()
-                            await asyncio.sleep(2.0)
-                            return True
-                        except Exception:
-                            logger.warning(
-                                "phone button click failed, will send contact",
-                                exc_info=True,
-                            )
                     except Exception:
-                        logger.warning(
-                            "phone button click failed, will send contact",
-                            exc_info=True,
-                        )
+                        logger.warning("phone button click failed, will send contact", exc_info=True)
 
-        # 2) Отправить контакт вручную (как после нажатия системной кнопки)
+        # Отправить контакт вручную
         me = await self.client.get_me()
         phone = (getattr(me, "phone", None) or "").strip()
         if phone and not phone.startswith("+"):
@@ -1251,15 +1187,17 @@ class DaivinchikClient:
         last = (getattr(me, "last_name", None) or "").strip()
         logger.info("Share contact media %s (%s)", phone, first)
         await self._drain_queue()
-        await self.client.send_file(
-            self.bot,
-            InputMediaContact(
+        chat_id = self._bot_chat_id or await self.client._resolve_chat_id(self.bot)
+        contact_msg = td.InputMessageContact(
+            contact=td.Contact(
                 phone_number=phone,
                 first_name=first,
                 last_name=last,
                 vcard="",
+                user_id=me.id,
             ),
         )
+        await self.client.send_file(chat_id, contact_msg)
         await asyncio.sleep(2.0)
         return True
 
@@ -1581,7 +1519,7 @@ class DaivinchikClient:
         try:
             dest = ROOT / "uploads" / f"tg_me_{me.id}.jpg"
             dest.parent.mkdir(exist_ok=True)
-            saved = await self.client.download_profile_photo(me, file=str(dest))
+            saved = await self.client.download_profile_photo(me.id, file=str(dest))
             if saved:
                 photo_url = f"/uploads/{dest.name}"
         except Exception:
@@ -1589,24 +1527,10 @@ class DaivinchikClient:
 
         about = ""
         try:
-            from telethon.tl.functions.users import GetFullUserRequest
-
-            full = await self.client(GetFullUserRequest(me))
-            full_user = getattr(full, "full_user", None)
-            about = (getattr(full_user, "about", None) or "") if full_user else ""
+            full = await self.client.get_full_user(me.id)
+            about = (getattr(full, "bio", None) or "") if full else ""
         except Exception:
             logger.debug("No telegram about for %s", me.id)
-
-        last_online_at = None
-        status = getattr(me, "status", None)
-        if status is not None:
-            was = getattr(status, "was_online", None)
-            if was is not None:
-                last_online_at = was.isoformat() if hasattr(was, "isoformat") else str(was)
-            elif type(status).__name__ == "UserStatusOnline":
-                from datetime import datetime, timezone
-
-                last_online_at = datetime.now(timezone.utc).isoformat()
 
         return {
             "user_id": me.id,
@@ -1616,35 +1540,24 @@ class DaivinchikClient:
             "phone": me.phone or "",
             "photo_url": photo_url,
             "about": about,
-            "last_online_at": last_online_at,
+            "last_online_at": None,
         }
 
     async def ping_online(self) -> None:
-        from telethon.tl.functions.account import UpdateStatusRequest
-
-        await self.client(UpdateStatusRequest(offline=False))
+        await self.client.set_online()
 
     async def set_profile_name(
         self, first_name: str, last_name: str = "", about: str | None = None
     ) -> None:
-        from telethon.tl.functions.account import UpdateProfileRequest
-
         name = (first_name or "").strip()[:64]
         if not name:
             raise RuntimeError("Укажите имя")
-        kwargs: dict = {
-            "first_name": name,
-            "last_name": (last_name or "").strip()[:64],
-        }
-        if about is not None:
-            kwargs["about"] = (about or "").strip()[:70]
-        await self.client(UpdateProfileRequest(**kwargs))
+        last = (last_name or "").strip()[:64]
+        bio = (about or "").strip()[:70] if about is not None else None
+        await self.client.update_profile(first_name=name, last_name=last, about=bio)
 
     async def set_profile_photo(self, photo_path: str) -> None:
-        from telethon.tl.functions.photos import UploadProfilePhotoRequest
-
         fp = Path(photo_path)
         if not fp.exists():
             raise RuntimeError(f"Файл не найден: {fp}")
-        uploaded = await self.client.upload_file(str(fp))
-        await self.client(UploadProfilePhotoRequest(file=uploaded))
+        await self.client.upload_profile_photo(str(fp))

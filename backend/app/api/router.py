@@ -60,7 +60,7 @@ from app.models.schemas import (
     TgAccountOut,
     WorkerStatus,
 )
-from app.services.login_flow import describe_telethon_error, login_flow
+from app.services.login_flow import describe_auth_error, login_flow
 from app.services.runtime_settings import (
     anti_shadow_dict,
     anti_shadow_payload,
@@ -275,7 +275,7 @@ async def create_account(body: TgAccountIn, db: AsyncSession = Depends(get_db)):
 
 
 def _login_error(exc: Exception) -> HTTPException:
-    code, msg = describe_telethon_error(exc)
+    code, msg = describe_auth_error(exc)
     status = 404 if code == "expired" and isinstance(exc, KeyError) else 400
     return HTTPException(status, {"code": code, "message": msg})
 
@@ -334,22 +334,6 @@ async def login_cancel(body: LoginVerifyIn):
     await login_flow.cancel(body.login_id)
     return {"ok": True}
 
-
-@router.post("/accounts/import-session", response_model=TgAccountOut)
-async def import_session(
-    label: str = Form(...),
-    file: UploadFile = File(...),
-    db: AsyncSession = Depends(get_db),
-):
-    data = await file.read()
-    try:
-        account = await login_flow.import_session(db, label, data, file.filename or "account.session")
-    except Exception as e:
-        if not isinstance(e, ValueError):
-            logger.exception("import session failed")
-        raise _login_error(e) from e
-    await db.commit()
-    return account
 
 
 @router.patch("/accounts/{aid}", response_model=TgAccountOut)

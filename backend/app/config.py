@@ -34,6 +34,20 @@ def resolve_session_path(session_path: str) -> Path:
     return (ROOT / "sessions" / raw.name).resolve()
 
 
+def resolve_session_dir(session_path: str) -> Path:
+    """Возвращает путь к папке сессии TDLib.
+    TDLib хранит сессию в директории, а не в .session файле."""
+    raw = Path(session_path.strip() or "account")
+    if raw.suffix == ".session":
+        raw = raw.with_suffix("")
+    if raw.is_absolute():
+        d = raw
+    else:
+        d = (ROOT / "sessions" / raw.name).resolve()
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=str(ROOT / ".env"),
@@ -49,7 +63,7 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite+aiosqlite:///{(DATA_DIR / 'charmflow.db').as_posix()}"
 
-    # Telegram user accounts (Telethon) — work with Daivinchik bot
+    # Telegram user accounts (TDLib) — work with Daivinchik bot
     telegram_api_id: int = 0
     telegram_api_hash: str = ""
 

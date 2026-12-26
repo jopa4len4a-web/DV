@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 
-from app.config import ROOT, get_settings, resolve_session_path
+from app.config import ROOT, get_settings, resolve_session_dir
 from app.services.daivinchik_client import DaivinchikClient
 from tools._console import setup as setup_console
 
@@ -17,7 +17,7 @@ def main() -> int:
 
     print(f"app_name              = {s.app_name}")
     print(f"root                  = {ROOT}")
-    print(f"session example       = {resolve_session_path('sessions/acc1')}")
+    print(f"session example       = {resolve_session_dir('acc1')}")
     print(f"daivinchik_bot        = {s.daivinchik_bot}")
     print(f"telegram_api_id       = {s.telegram_api_id or '<не задан>'}")
     print(f"telegram_api_hash     = {'задан' if s.telegram_api_hash else '<не задан>'}")
@@ -31,11 +31,11 @@ def main() -> int:
     if not s.daivinchik_bot:
         problems.append("daivinchik_bot пустой")
     if not s.telegram_api_id or not s.telegram_api_hash:
-        problems.append("TELEGRAM_API_ID / TELEGRAM_API_HASH не заданы — Telethon не подключится")
+        problems.append("TELEGRAM_API_ID / TELEGRAM_API_HASH не заданы — TDLib не подключится")
 
-    resolved = resolve_session_path("sessions/acc1")
+    resolved = resolve_session_dir("acc1")
     if resolved.parent != (ROOT / "sessions").resolve():
-        problems.append(f"session path резолвится не в ROOT/sessions: {resolved}")
+        problems.append(f"session dir резолвится не в ROOT/sessions: {resolved}")
     if resolved.name != "acc1":
         problems.append(f"имя сессии должно быть acc1, а не {resolved.name}")
 

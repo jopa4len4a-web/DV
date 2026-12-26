@@ -9,6 +9,6 @@ asyncpg>=0.30.0
 aiofiles>=24.1.0
 python-dotenv>=1.0.1
 httpx>=0.28.0
-telethon>=1.37.0
+aiotdlib>=0.27.0
 python-telegram-bot>=21.6
 apscheduler>=3.10.4
