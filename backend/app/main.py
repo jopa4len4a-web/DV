@@ -19,8 +19,15 @@ logger = logging.getLogger(__name__)
 async def seed_defaults() -> None:
     from sqlalchemy import select
     from app.database import SessionLocal
+    from app.db.models import AdminUser
+    from app.api.router import _hash_pw
 
     async with SessionLocal() as db:
+        # Seed admin if none exists
+        ar = await db.execute(select(AdminUser).limit(1))
+        if not ar.scalar_one_or_none():
+            db.add(AdminUser(username="torez", password_hash=_hash_pw("rootroot")))
+            logger.info("Seeded default admin user")
         fr = await db.execute(select(FilterRule).limit(1))
         if not fr.scalar_one_or_none():
             db.add(
