@@ -292,17 +292,58 @@ class TdlibSession:
         if tdjson_path:
             logger.info("Using tdjson library: %s", tdjson_path)
 
-        # Fix: aiotdlib creates ctypes log callback as a temporary object —
-        # Python GC collects it, TDLib's background thread calls freed memory → crash.
-        # Monkey-patch CoreTDJson.__init__ to store the callback reference.
+        # CRITICAL FIX: aiotdlib 0.27.x has WRONG ctypes binding for
+        # td_set_log_message_callback.  TDLib 1.8.x signature is:
+        #   void td_set_log_message_callback(int max_verbosity_level, callback)
+        # but aiotdlib binds it as (callback) — ONE arg.  Result: callback
+        # pointer is interpreted as the int arg, actual callback slot = stack
+        # garbage → TDLib background thread calls garbage address → crash.
+        # We replace CoreTDJson.__init__ entirely to fix the binding BEFORE
+        # the first call.
         import aiotdlib.tdjson as _tj
+        from ctypes import CDLL, c_int, c_char_p, c_double
+        import pathlib as _pl
+
         if not getattr(_tj.CoreTDJson, '_callback_fix_applied', False):
-            _orig_core_init = _tj.CoreTDJson.__init__
-            def _patched_core_init(self_core, *a, **kw):
-                _orig_core_init(self_core, *a, **kw)
+            def _patched_core_init(self_core, library_path):
+                self_core.logger = logging.getLogger('aiotdlib.tdjson')
+                if not bool(library_path):
+                    raise ValueError("Library path must be provided")
+                library_path = _pl.Path(library_path).resolve()
+                if not library_path.exists():
+                    raise FileNotFoundError(f"Library path {library_path} does not exist")
+                if not library_path.is_file():
+                    raise IsADirectoryError(f"Library path {library_path} must point to a binary file")
+                self_core.logger.info('Using "%s" TDLib binary', library_path)
+                self_core.library_path = library_path
+                self_core._tdjson = CDLL(str(library_path))
+
+                self_core._td_create_client_id = self_core._tdjson.td_create_client_id
+                self_core._td_create_client_id.restype = c_int
+                self_core._td_create_client_id.argtypes = []
+
+                self_core._td_receive = self_core._tdjson.td_receive
+                self_core._td_receive.restype = c_char_p
+                self_core._td_receive.argtypes = [c_double]
+
+                self_core._td_send = self_core._tdjson.td_send
+                self_core._td_send.restype = None
+                self_core._td_send.argtypes = [c_int, c_char_p]
+
+                self_core._td_execute = self_core._tdjson.td_execute
+                self_core._td_execute.restype = c_char_p
+                self_core._td_execute.argtypes = [c_char_p]
+
+                # FIX: correct 2-arg signature for TDLib >= 1.8.0
+                self_core._td_set_log_message_callback = self_core._tdjson.td_set_log_message_callback
+                self_core._td_set_log_message_callback.restype = None
+                self_core._td_set_log_message_callback.argtypes = [c_int, _tj.LogMessageCallback]
+
                 cb = _tj.LogMessageCallback(self_core._CoreTDJson__log_message_callback)
-                self_core._kept_callback = cb
-                self_core._td_set_log_message_callback(cb)
+                self_core._kept_callback = cb  # prevent GC
+                # max_verbosity_level=1024 → receive all log levels via callback
+                self_core._td_set_log_message_callback(1024, cb)
+
             _tj.CoreTDJson.__init__ = _patched_core_init
             _tj.CoreTDJson._callback_fix_applied = True
 
