@@ -73,10 +73,10 @@ class LoginFlow:
                 await client.disconnect()
                 raise ValueError("Эта сессия уже авторизована — выберите другое название")
             await client.send_code_request(normalized)
-        except Exception:
+        except BaseException:
             try:
                 await client.disconnect()
-            except Exception:
+            except (Exception, asyncio.CancelledError):
                 pass
             _remove_session_dir(session_dir)
             raise

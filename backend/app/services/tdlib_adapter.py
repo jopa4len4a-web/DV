@@ -413,9 +413,10 @@ class TdlibSession:
         if self._client:
             try:
                 await self._client.stop()
-            except Exception:
-                logger.debug("TDLib stop error", exc_info=True)
-            self._client = None
+            except (Exception, asyncio.CancelledError):
+                logger.debug("TDLib stop error (suppressed)", exc_info=True)
+            finally:
+                self._client = None
 
     async def is_user_authorized(self) -> bool:
         if not self._client:
@@ -728,6 +729,7 @@ class TdlibSession:
                     allow_flash_call=False,
                     allow_missed_call=False,
                     is_current_phone_number=False,
+                    authentication_tokens=[],
                 ),
             )
         )
