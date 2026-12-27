@@ -322,44 +322,47 @@ class TdlibSession:
             from aiotdlib.api import UpdateAuthorizationState
 
             c = self._client
-            async for packet in c.tdjson_client.receive():
-                if not bool(packet):
-                    continue
-
-                try:
-                    update = parse_tdlib_object(packet)
-                except pydantic.ValidationError as e:
-                    c.logger.error(f"Unable to parse incoming update: {packet}! {e}", exc_info=True)
-                    continue
-
-                # Skip unknown update types (raw dicts from newer TDLib)
-                if isinstance(update, dict):
-                    logger.debug("Skipping unknown TDLib update: %s", packet.get("@type", "?"))
-                    continue
-
-                if isinstance(update, UpdateAuthorizationState):
-                    try:
-                        await c._on_authorization_state_update(update.authorization_state)
-                    except asyncio.CancelledError:
-                        c.logger.info("Authorization process has been cancelled")
-                        raise
-                    except Exception as e:
-                        c.logger.error(
-                            f"Unable to handle authorization state update {update.model_dump_json()}! {e}",
-                            exc_info=True,
-                        )
-                        raise
-                    else:
+            try:
+                async for packet in c.tdjson_client.receive():
+                    if not bool(packet):
                         continue
 
-                try:
-                    await c._handle_pending_request(update)
-                except asyncio.CancelledError:
-                    raise
-                except Exception as e:
-                    c.logger.error(f"Unable to handle pending request {update}! {e}", exc_info=True)
+                    try:
+                        update = parse_tdlib_object(packet)
+                    except pydantic.ValidationError as e:
+                        c.logger.error(f"Unable to parse incoming update: {packet}! {e}", exc_info=True)
+                        continue
 
-                c._create_handler_task(c._handle_update(update))
+                    # Skip unknown update types (raw dicts from newer TDLib)
+                    if isinstance(update, dict):
+                        logger.debug("Skipping unknown TDLib update: %s", packet.get("@type", "?"))
+                        continue
+
+                    if isinstance(update, UpdateAuthorizationState):
+                        try:
+                            await c._on_authorization_state_update(update.authorization_state)
+                        except asyncio.CancelledError:
+                            c.logger.info("Authorization process has been cancelled")
+                            return
+                        except Exception as e:
+                            c.logger.error(
+                                f"Unable to handle authorization state update {update.model_dump_json()}! {e}",
+                                exc_info=True,
+                            )
+                            raise
+                        else:
+                            continue
+
+                    try:
+                        await c._handle_pending_request(update)
+                    except asyncio.CancelledError:
+                        return
+                    except Exception as e:
+                        c.logger.error(f"Unable to handle pending request {update}! {e}", exc_info=True)
+
+                    c._create_handler_task(c._handle_update(update))
+            except asyncio.CancelledError:
+                return  # Graceful shutdown
 
         self._client._updates_loop = _safe_updates_loop
 
