@@ -335,28 +335,39 @@ class TdlibSession:
             update_type="updateNewMessage",
         )
 
-        # Don't call start() — it blocks on authorize() waiting for full auth.
-        # Instead, manually init: start update loop + setup options/proxy.
+        # Monkey-patch authorize() so start() doesn't block waiting for full auth.
         # Auth is driven externally by login_flow (send_code_request → sign_in).
+        _orig_authorize = self._client.authorize
+        _orig_set_phone = self._client._set_authentication_phone_number_or_check_bot_token
+
+        async def _authorize_no_wait():
+            """Send GetAuthorizationState but don't wait for completion."""
+            logger.info("authorize() patched — not waiting for auth event")
+            from aiotdlib.api import GetAuthorizationState
+            await self._client.send(GetAuthorizationState())
+
+        async def _skip_phone():
+            """Skip sending dummy phone — real phone comes via send_code_request."""
+            logger.info("Skipping auto phone send — waiting for login_flow")
+
+        self._client.authorize = _authorize_no_wait
+        self._client._set_authentication_phone_number_or_check_bot_token = _skip_phone
+
         try:
-            logger.info("Step 1: preparing middlewares")
-            self._client._middlewares_handlers = list(reversed(self._client._middlewares))
-            logger.info("Step 2: starting update loop")
-            self._client._update_task = asyncio.create_task(self._client._updates_loop())
-            self._client._running = True
-            logger.info("Step 3: setting log verbosity")
-            await self._client.execute(
-                td.SetLogVerbosityLevel(new_verbosity_level=self._client.settings.tdlib_verbosity)
-            )
-            logger.info("Step 4: setup proxy")
-            await self._client._setup_proxy()
-            logger.info("Step 5: setup options")
-            await self._client._setup_options()
-            logger.info("TDLib client initialized (auth pending)")
-        except Exception as e:
-            logger.error("TDLib init failed at: %s", e, exc_info=True)
+            await self._client.start()
+            logger.info("TDLib client started (auth pending)")
+        except asyncio.CancelledError:
+            logger.warning("start() cancelled — cleaning up")
             self._client = None
             raise
+        except Exception as e:
+            logger.error("TDLib start() failed: %s", e, exc_info=True)
+            self._client = None
+            raise
+        finally:
+            # Restore original methods
+            self._client.authorize = _orig_authorize
+            self._client._set_authentication_phone_number_or_check_bot_token = _orig_set_phone
         self._connected = True
 
     async def _on_update_new_message(self, client: TdClient, update: Any) -> None:
