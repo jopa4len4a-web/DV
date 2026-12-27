@@ -452,6 +452,30 @@ class TdlibSession:
         self._client.authorize = _authorize_no_wait
         self._client._set_authentication_phone_number_or_check_bot_token = _skip_phone
 
+        # Patch ALL interactive auth methods that call ainput() — they would
+        # block/crash in a headless uvicorn process (no stdin).
+        # Auth is driven externally by login_flow (send_code_request → sign_in).
+        async def _skip_check_code():
+            logger.info("Skipping interactive code input — waiting for login_flow sign_in()")
+
+        async def _skip_check_password():
+            logger.info("Skipping interactive password input — waiting for login_flow")
+
+        async def _skip_register():
+            logger.info("Skipping interactive registration — waiting for login_flow")
+
+        async def _skip_email():
+            logger.info("Skipping interactive email input — waiting for login_flow")
+
+        async def _skip_email_code():
+            logger.info("Skipping interactive email code — waiting for login_flow")
+
+        self._client._check_authentication_code = _skip_check_code
+        self._client._check_authentication_password = _skip_check_password
+        self._client._register_user = _skip_register
+        self._client._set_authentication_email_address = _skip_email
+        self._client._check_authentication_email_code = _skip_email_code
+
         try:
             await self._client.start()
             logger.info("TDLib client started (auth pending)")
