@@ -281,11 +281,6 @@ class TdlibSession:
                 tdlib_verbosity=0,
                 phone="+0",
             )
-        # Override database directory
-        self._client._options = {
-            **(self._client._options or {}),
-        }
-
         # Register new message handler
         self._client.add_event_handler(
             self._on_update_new_message,
