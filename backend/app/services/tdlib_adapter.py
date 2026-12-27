@@ -427,12 +427,37 @@ class TdlibSession:
 
         async def _patched_updates_loop():
             """Wraps update loop to handle dict-typed auth state updates."""
+            logger.info("Update loop STARTED")
             try:
                 await _orig_updates_loop()
-            except (Exception, asyncio.CancelledError) as e:
-                logger.debug("Updates loop exited: %s", e)
+            except asyncio.CancelledError:
+                logger.info("Update loop cancelled (normal shutdown)")
+            except Exception as e:
+                logger.error("Update loop CRASHED: %s", e, exc_info=True)
+            else:
+                logger.warning("Update loop exited NORMALLY (no more packets?)")
 
         self._client._updates_loop = _patched_updates_loop
+
+        # Patch stop() to log who called it
+        _orig_stop = self._client.stop
+
+        async def _traced_stop():
+            import traceback
+            logger.warning("stop() called — stack:\n%s", "".join(traceback.format_stack()))
+            return await _orig_stop()
+
+        self._client.stop = _traced_stop
+
+        # Patch _on_authorization_state_update to log state transitions
+        _orig_on_auth = self._client._on_authorization_state_update
+
+        async def _traced_on_auth(authorization_state):
+            state_id = getattr(authorization_state, 'ID', None) or str(type(authorization_state))
+            logger.info("Auth state update → %s", state_id)
+            return await _orig_on_auth(authorization_state)
+
+        self._client._on_authorization_state_update = _traced_on_auth
 
         # Register new message handler
         self._client.add_event_handler(
@@ -490,6 +515,20 @@ class TdlibSession:
         try:
             await self._client.start()
             logger.info("TDLib client started (auth pending)")
+            # Monitor update task for unexpected exits
+            if self._client._update_task:
+                def _on_update_done(task):
+                    try:
+                        exc = task.exception()
+                        logger.error("Update task FINISHED with exception: %s", exc)
+                    except asyncio.CancelledError:
+                        logger.info("Update task was cancelled")
+                    except asyncio.InvalidStateError:
+                        pass
+                    else:
+                        if exc is None:
+                            logger.warning("Update task FINISHED without exception (loop ended)")
+                self._client._update_task.add_done_callback(_on_update_done)
         except asyncio.CancelledError:
             logger.warning("start() cancelled — cleaning up")
             self._client = None
