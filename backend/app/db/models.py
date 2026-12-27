@@ -87,6 +87,7 @@ class Campaign(Base):
     warmup_script: Mapped[list] = mapped_column(JSON, default=list)
     use_ai: Mapped[bool] = mapped_column(Boolean, default=True)
     ai_system_prompt: Mapped[str] = mapped_column(Text, default="")
+    offer_delay_hours: Mapped[float] = mapped_column(Float, default=24.0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -122,6 +123,7 @@ class Lead(Base):
     contact_shared: Mapped[bool] = mapped_column(Boolean, default=False)
     offer_sent: Mapped[bool] = mapped_column(Boolean, default=False)
     message_count: Mapped[int] = mapped_column(Integer, default=0)
+    first_contact_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     meta: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

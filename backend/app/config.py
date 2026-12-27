@@ -96,8 +96,8 @@ class Settings(BaseSettings):
     session_break_max_sec: float = 420.0
     daily_active_hours: str = "9-23"
 
-    # Warm-up dialog
-    warmup_messages_before_offer: int = 3
+    # Warm-up dialog — через сколько часов после первого контакта отправлять оффер
+    offer_delay_hours: float = 24.0
     reply_delay_min_sec: float = 15.0
     reply_delay_max_sec: float = 90.0
     typing_chars_per_second: float = 12.0

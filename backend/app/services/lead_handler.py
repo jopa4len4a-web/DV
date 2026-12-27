@@ -1,6 +1,8 @@
 """Warm-up dialog and offer conversion for matched leads."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -98,6 +100,8 @@ class LeadHandler:
         await client.send_dm(uid, text, username=lead.tg_username)
         self.db.add(LeadMessage(lead_id=lead.id, direction="out", text=text))
         lead.message_count = (lead.message_count or 0) + 1
+        if lead.first_contact_at is None:
+            lead.first_contact_at = datetime.now(timezone.utc)
         lead.stage = "warming"
         await self.db.flush()
         return text
@@ -120,13 +124,24 @@ class LeadHandler:
         self.db.add(LeadMessage(lead_id=lead.id, direction="in", text=text))
         lead.message_count += 1
 
+        # Запоминаем время первого входящего сообщения
+        if lead.first_contact_at is None:
+            lead.first_contact_at = datetime.now(timezone.utc)
+
         campaign = await self.get_campaign(lead.campaign_id or campaign_id)
         history = await self._history(lead.id)
         history.append({"role": "user", "text": text})
 
-        threshold = self.settings.warmup_messages_before_offer
+        # Оффер по времени: проверяем прошло ли offer_delay_hours с первого контакта
+        delay_hours = (campaign.offer_delay_hours if campaign else None) or self.settings.offer_delay_hours
+        elapsed = 0.0
+        if lead.first_contact_at:
+            fc = lead.first_contact_at
+            if fc.tzinfo is None:
+                fc = fc.replace(tzinfo=timezone.utc)
+            elapsed = (datetime.now(timezone.utc) - fc).total_seconds() / 3600.0
         send_offer = (
-            lead.message_count >= threshold
+            elapsed >= delay_hours
             and lead.stage not in ("converted", "offered")
         )
 

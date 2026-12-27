@@ -186,6 +186,7 @@ class CampaignIn(BaseModel):
     warmup_script: list[str] = Field(default_factory=list)
     use_ai: bool = True
     ai_system_prompt: str = ""
+    offer_delay_hours: float = 24.0
     is_active: bool = True
 
 
