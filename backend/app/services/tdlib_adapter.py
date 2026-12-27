@@ -335,20 +335,24 @@ class TdlibSession:
             update_type="updateNewMessage",
         )
 
+        # Don't call start() — it blocks on authorize() waiting for full auth.
+        # Instead, manually init: start update loop + setup options/proxy.
+        # Auth is driven externally by login_flow (send_code_request → sign_in).
         try:
-            await self._client.start()
-        except asyncio.CancelledError:
-            logger.warning("TDLib client start cancelled")
-            self._client = None
-            return
+            self._client._middlewares_handlers = list(reversed(self._client._middlewares))
+            self._client._update_task = asyncio.create_task(self._client._updates_loop())
+            self._client._running = True
+
+            await self._client.execute(
+                td.SetLogVerbosityLevel(new_verbosity_level=self._client.settings.tdlib_verbosity)
+            )
+            await self._client._setup_proxy()
+            await self._client._setup_options()
+            logger.info("TDLib client initialized (auth pending)")
         except Exception:
             self._client = None
             raise
         self._connected = True
-
-        # Get our ID
-        me = await self._client.get_me()
-        self._me_id = me.id
 
     async def _on_update_new_message(self, client: TdClient, update: Any) -> None:
         """Route new messages to registered handlers."""
