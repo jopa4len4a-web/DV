@@ -293,6 +293,17 @@ class TdlibSession:
             logger.info("Using tdjson library: %s", tdjson_path)
 
         import sys
+        import signal
+        def _on_abort(signum, frame):
+            print(f"[CHARMFLOW] CAUGHT SIGNAL {signum} (SIGABRT)", flush=True)
+            import traceback
+            traceback.print_stack(frame)
+            sys.stdout.flush()
+            sys.stderr.flush()
+        try:
+            signal.signal(signal.SIGABRT, _on_abort)
+        except (OSError, ValueError):
+            pass
         print("[CHARMFLOW] Creating TdClient...", flush=True)
         try:
             from aiotdlib import ClientSettings
@@ -301,7 +312,7 @@ class TdlibSession:
                 api_hash=str(self.api_hash),
                 database_encryption_key="charmflow",
                 files_directory=os.path.join(self.session_dir, "files"),
-                tdlib_verbosity=0,
+                tdlib_verbosity=3,
                 phone_number="+0",
             )
             if tdjson_path:
