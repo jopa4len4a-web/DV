@@ -16,6 +16,7 @@ from typing import Any, Callable
 
 from aiotdlib import Client as TdClient
 from aiotdlib.api import types as td
+from aiotdlib.api import functions as td_fn
 
 logger = logging.getLogger(__name__)
 
@@ -433,7 +434,7 @@ class TdlibSession:
         if not self._client:
             raise RuntimeError("Not connected")
         uname = username.lstrip("@")
-        chat = await self._client.request(td.SearchPublicChat(username=uname))
+        chat = await self._client.request(td_fn.SearchPublicChat(username=uname))
         if isinstance(chat, td.Chat):
             chat_type = chat.type_
             user_id = 0
@@ -493,7 +494,7 @@ class TdlibSession:
 
         if ids is not None:
             result = await self._client.request(
-                td.GetMessage(chat_id=chat_id, message_id=ids)
+                td_fn.GetMessage(chat_id=chat_id, message_id=ids)
             )
             if isinstance(result, td.Message):
                 return TdlibMessage(result, session=self)
@@ -536,7 +537,7 @@ class TdlibSession:
                     caption=caption_ft,
                 )
             result = await self._client.request(
-                td.SendMessage(
+                td_fn.SendMessage(
                     chat_id=chat_id,
                     input_message_content=content,
                 )
@@ -547,7 +548,7 @@ class TdlibSession:
 
         if isinstance(file, td.InputMessageContact):
             result = await self._client.request(
-                td.SendMessage(
+                td_fn.SendMessage(
                     chat_id=chat_id,
                     input_message_content=file,
                 )
@@ -569,7 +570,7 @@ class TdlibSession:
             return
         payload = td.CallbackQueryPayloadData(data=data)
         await self._client.request(
-            td.GetCallbackQueryAnswer(
+            td_fn.GetCallbackQueryAnswer(
                 chat_id=chat_id,
                 message_id=msg_id,
                 payload=payload,
@@ -596,7 +597,7 @@ class TdlibSession:
             ),
         )
         await self._client.request(
-            td.SendMessage(chat_id=chat_id, input_message_content=contact)
+            td_fn.SendMessage(chat_id=chat_id, input_message_content=contact)
         )
 
     async def download_profile_photo(
@@ -621,7 +622,7 @@ class TdlibSession:
             if not file_id:
                 return None
             result = await self._client.request(
-                td.DownloadFile(
+                td_fn.DownloadFile(
                     file_id=big.id if hasattr(big, "id") else 0,
                     priority=5,
                     synchronous=True,
@@ -645,14 +646,14 @@ class TdlibSession:
         if not self._client:
             return
         await self._client.request(
-            td.SetName(
+            td_fn.SetName(
                 first_name=first_name[:64],
                 last_name=(last_name or "")[:64],
             )
         )
         if about is not None:
             await self._client.request(
-                td.SetBio(bio=(about or "")[:70])
+                td_fn.SetBio(bio=(about or "")[:70])
             )
 
     async def upload_profile_photo(self, photo_path: str) -> None:
@@ -663,7 +664,7 @@ class TdlibSession:
         if not p.exists():
             raise RuntimeError(f"File not found: {p}")
         await self._client.request(
-            td.SetProfilePhoto(
+            td_fn.SetProfilePhoto(
                 photo=td.InputChatPhotoStatic(
                     photo=td.InputFileLocal(path=str(p)),
                 ),
@@ -674,7 +675,7 @@ class TdlibSession:
         """Set online status."""
         if not self._client:
             return
-        await self._client.request(td.SetOption(
+        await self._client.request(td_fn.SetOption(
             name="online",
             value=td.OptionValueBoolean(value=True),
         ))
@@ -686,7 +687,7 @@ class TdlibSession:
             # But we need to try both: creating a private chat
             try:
                 result = await self._client.request(
-                    td.CreatePrivateChat(user_id=chat, force=False)
+                    td_fn.CreatePrivateChat(user_id=chat, force=False)
                 )
                 if isinstance(result, td.Chat):
                     return result.id
@@ -696,7 +697,7 @@ class TdlibSession:
         # String — username
         uname = str(chat).lstrip("@")
         result = await self._client.request(
-            td.SearchPublicChat(username=uname)
+            td_fn.SearchPublicChat(username=uname)
         )
         if isinstance(result, td.Chat):
             return result.id
@@ -708,7 +709,7 @@ class TdlibSession:
         if not self._client:
             raise RuntimeError("Not connected")
         result = await self._client.request(
-            td.SetAuthenticationPhoneNumber(
+            td_fn.SetAuthenticationPhoneNumber(
                 phone_number=phone,
                 settings=td.PhoneNumberAuthenticationSettings(
                     allow_flash_call=False,
@@ -730,11 +731,11 @@ class TdlibSession:
             raise RuntimeError("Not connected")
         if code:
             await self._client.request(
-                td.CheckAuthenticationCode(code=code)
+                td_fn.CheckAuthenticationCode(code=code)
             )
         elif password:
             await self._client.request(
-                td.CheckAuthenticationPassword(password=password)
+                td_fn.CheckAuthenticationPassword(password=password)
             )
 
     # Compatibility: __call__ for TDLib requests (like Telethon's client(...))
