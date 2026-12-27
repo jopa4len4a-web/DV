@@ -80,7 +80,7 @@ def _stop_server() -> None:
 
 
 def _on_open_panel(icon: pystray.Icon, item: pystray.MenuItem) -> None:
-    webbrowser.open(f"http://127.0.0.1:{PORT}")
+    webbrowser.open(f"http://127.0.0.1:{PORT}/static/")
 
 
 def _on_restart(icon: pystray.Icon, item: pystray.MenuItem) -> None:
