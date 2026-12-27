@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import ROOT, get_settings, resolve_session_dir
 from app.db.models import ActivityLog, TgAccount
-from app.services.tdlib_adapter import TdlibSession
+from app.services.tdlib_adapter import TdlibSession, SessionPasswordNeeded
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +114,10 @@ class LoginFlow:
         async with self._lock(login_id):
             try:
                 await item.client.sign_in(code=digits)
+            except SessionPasswordNeeded:
+                if not password:
+                    return {"ok": False, "needs_password": True}
+                await item.client.sign_in(password=password)
             except Exception as e:
                 if "PASSWORD_REQUIRED" in str(e) or "password" in str(e).lower():
                     if not password:

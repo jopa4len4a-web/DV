@@ -23,6 +23,11 @@ logger = logging.getLogger(__name__)
 # Suppress noisy "Object class not found" from aiotdlib for unknown TDLib types
 logging.getLogger("aiotdlib.utils").setLevel(logging.CRITICAL)
 
+
+class SessionPasswordNeeded(Exception):
+    """Raised when 2FA password is required after SMS code verification."""
+    pass
+
 # Global lock: TDLib C library crashes when two clients call Receive
 # simultaneously. Serialize all connect() calls.
 _tdlib_connect_lock = asyncio.Lock()
@@ -220,6 +225,7 @@ class TdlibSession:
         self._me_id: int = 0
         self._new_message_handlers: list[tuple[Callable, set[int] | None]] = []
         self._handler_tasks: list[asyncio.Task] = []
+        self._auth_state: str = ""  # tracks current TDLib auth state
 
     def is_connected(self) -> bool:
         return self._connected and self._client is not None
@@ -456,19 +462,24 @@ class TdlibSession:
         # block/crash in a headless uvicorn process (no stdin).
         # Auth is driven externally by login_flow (send_code_request → sign_in).
         async def _skip_check_code():
-            logger.info("Skipping interactive code input — waiting for login_flow sign_in()")
+            self._auth_state = "wait_code"
+            logger.info("Auth state → wait_code (skipping interactive input)")
 
         async def _skip_check_password():
-            logger.info("Skipping interactive password input — waiting for login_flow")
+            self._auth_state = "wait_password"
+            logger.info("Auth state → wait_password (skipping interactive input)")
 
         async def _skip_register():
-            logger.info("Skipping interactive registration — waiting for login_flow")
+            self._auth_state = "wait_registration"
+            logger.info("Auth state → wait_registration (skipping interactive input)")
 
         async def _skip_email():
-            logger.info("Skipping interactive email input — waiting for login_flow")
+            self._auth_state = "wait_email"
+            logger.info("Auth state → wait_email (skipping interactive input)")
 
         async def _skip_email_code():
-            logger.info("Skipping interactive email code — waiting for login_flow")
+            self._auth_state = "wait_email_code"
+            logger.info("Auth state → wait_email_code (skipping interactive input)")
 
         self._client._check_authentication_code = _skip_check_code
         self._client._check_authentication_password = _skip_check_password
@@ -536,23 +547,36 @@ class TdlibSession:
         if not self._client:
             return False
         try:
-            me = await self._client.get_me()
-            return me is not None and me.id > 0
+            result = await self._client.request(td_fn.GetMe(), request_timeout=5.0)
+            if isinstance(result, dict):
+                return bool(result.get("id"))
+            return result is not None and getattr(result, "id", 0) > 0
         except Exception:
             return False
 
     async def get_me(self) -> _FakeMe:
         if not self._client:
             raise RuntimeError("Not connected")
-        me = await self._client.get_me()
-        full = await self._client.get_user_full_info(me.id)
-        phone = getattr(me, "phone_number", "") or ""
-        status = getattr(me, "status", None)
+        result = await self._client.request(td_fn.GetMe(), request_timeout=10.0)
+        # result may be a dict (unknown type) or a User object
+        if isinstance(result, dict):
+            uid = result.get("id", 0)
+            unames = result.get("usernames", {})
+            return _FakeMe(
+                id=uid,
+                username=unames.get("editable_username", "") if isinstance(unames, dict) else "",
+                first_name=result.get("first_name", ""),
+                last_name=result.get("last_name", ""),
+                phone=result.get("phone_number", ""),
+                status=result.get("status"),
+            )
+        phone = getattr(result, "phone_number", "") or ""
+        status = getattr(result, "status", None)
         return _FakeMe(
-            id=me.id,
-            username=getattr(me, "usernames", None) and me.usernames.editable_username or "",
-            first_name=me.first_name or "",
-            last_name=me.last_name or "",
+            id=result.id,
+            username=getattr(result, "usernames", None) and result.usernames.editable_username or "",
+            first_name=result.first_name or "",
+            last_name=result.last_name or "",
             phone=phone,
             status=status,
         )
@@ -857,16 +881,27 @@ class TdlibSession:
         code: str = "",
         password: str = "",
     ) -> None:
-        """Complete auth with code or 2FA password."""
+        """Complete auth with code or 2FA password.
+
+        Raises SessionPasswordNeeded if 2FA password is required after code.
+        """
         if not self._client:
             raise RuntimeError("Not connected")
         if code:
+            self._auth_state = ""  # reset before sending
             await self._client.request(
-                td_fn.CheckAuthenticationCode(code=code)
+                td_fn.CheckAuthenticationCode(code=code),
+                request_timeout=30.0,
             )
+            # After code accepted, TDLib may transition to WaitPassword (2FA).
+            # Give the update loop a moment to process the state change.
+            await asyncio.sleep(0.5)
+            if self._auth_state == "wait_password":
+                raise SessionPasswordNeeded("PASSWORD_REQUIRED")
         elif password:
             await self._client.request(
-                td_fn.CheckAuthenticationPassword(password=password)
+                td_fn.CheckAuthenticationPassword(password=password),
+                request_timeout=30.0,
             )
 
     # Compatibility: __call__ for TDLib requests (like Telethon's client(...))
