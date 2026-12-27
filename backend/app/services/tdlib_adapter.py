@@ -312,39 +312,29 @@ class TdlibSession:
                 api_hash=str(self.api_hash),
                 database_encryption_key="charmflow",
                 files_directory=os.path.join(self.session_dir, "files"),
-                tdlib_verbosity=3,
+                tdlib_verbosity=0,
                 phone_number="+0",
             )
             if tdjson_path:
                 kwargs["library_path"] = tdjson_path
             settings = ClientSettings(**kwargs)
-            print("[CHARMFLOW] ClientSettings created, calling TdClient()...", flush=True)
-            # Create TdClient step by step to find crash location
-            import aiotdlib.client as _cl
+            print("[CHARMFLOW] ClientSettings created", flush=True)
+            # Fix: aiotdlib creates ctypes log callback as temporary — GC collects
+            # it and TDLib's background thread calls freed memory → crash.
+            # Monkey-patch CoreTDJson to store the callback reference.
             import aiotdlib.tdjson as _tj
-            print("[CHARMFLOW] Creating TDJsonClient...", flush=True)
-            tdjson_client = _tj.TDJsonClient.create(settings.library_path)
-            print(f"[CHARMFLOW] TDJsonClient created, client_id={tdjson_client.client_id}", flush=True)
-            # Now build the Client object manually
-            client = object.__new__(TdClient)
-            client._authorized_event = asyncio.Event()
-            client._running = False
-            client._pending_requests = {}
-            client._pending_messages = {}
-            client._updates_handlers = {}
-            client._middlewares = []
-            client._middlewares_handlers = []
-            client._update_task = None
-            client._handlers_tasks = set()
-            client.settings = settings
-            client.tdjson_client = tdjson_client
-            client.logger = logging.getLogger(f"Client_{tdjson_client.client_id}")
-            print("[CHARMFLOW] Creating API...", flush=True)
-            client.api = _cl.API(client)
-            print("[CHARMFLOW] Creating ClientCache...", flush=True)
-            client.cache = _cl.ClientCache(client)
-            print("[CHARMFLOW] TdClient fully constructed!", flush=True)
-            self._client = client
+            _orig_init = _tj.CoreTDJson.__init__
+            def _patched_init(self_core, *a, **kw):
+                _orig_init(self_core, *a, **kw)
+                # Re-create callback and store reference so GC won't collect it
+                cb = _tj.LogMessageCallback(self_core._CoreTDJson__log_message_callback)
+                self_core._kept_callback = cb
+                self_core._td_set_log_message_callback(cb)
+            _tj.CoreTDJson.__init__ = _patched_init
+
+            print("[CHARMFLOW] Creating TdClient...", flush=True)
+            self._client = TdClient(settings=settings)
+            print("[CHARMFLOW] TdClient created OK", flush=True)
         except ImportError:
             self._client = TdClient(
                 api_id=self.api_id,
