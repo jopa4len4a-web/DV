@@ -12,7 +12,7 @@ from typing import Optional
 
 import aiofiles
 from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Request, Response, UploadFile, File, WebSocket, WebSocketDisconnect
-from sqlalchemy import func, select
+from sqlalchemy import delete as delete_stmt, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -468,6 +468,26 @@ async def pause_account(aid: int, db: AsyncSession = Depends(get_db)):
     if not a:
         raise HTTPException(404, "Аккаунт не найден")
     a.status = "paused"
+    await db.flush()
+    return {"ok": True}
+
+
+@router.delete("/accounts/{aid}")
+async def delete_account(aid: int, db: AsyncSession = Depends(get_db)):
+    from app.db.models import SwipeLog, Lead, LeadMessage
+    a = await _account_or_404(db, aid)
+    # stop session if running
+    try:
+        from app.services.session_manager import session_manager
+        await session_manager.release(aid)
+    except Exception:
+        pass
+    # delete related rows
+    for lead in a.leads:
+        await db.execute(delete_stmt(LeadMessage).where(LeadMessage.lead_id == lead.id))
+    await db.execute(delete_stmt(Lead).where(Lead.account_id == aid))
+    await db.execute(delete_stmt(SwipeLog).where(SwipeLog.account_id == aid))
+    await db.delete(a)
     await db.flush()
     return {"ok": True}
 

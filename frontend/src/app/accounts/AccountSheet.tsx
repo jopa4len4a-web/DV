@@ -10,6 +10,7 @@ import {
   IconPlay,
   IconPlus,
   IconRobot,
+  IconTrash,
   IconX,
 } from '@/components/icons';
 import { useToast } from '@/components/shell/ToastContext';
@@ -400,6 +401,21 @@ export function AccountSheet({
       }
       footer={
         <>
+          <button
+            type="button"
+            disabled={busy !== null}
+            className="cf-btn-secondary text-danger hover:bg-danger/10 mr-auto"
+            onClick={() => {
+              if (!confirm('Удалить аккаунт и все связанные данные?')) return;
+              run('del', async () => {
+                await api.deleteAccount(seed.id);
+                onClose();
+              }, 'Аккаунт удалён');
+            }}
+          >
+            {busy === 'del' ? <Spinner size={12} /> : <IconTrash size={12} />}
+            Удалить
+          </button>
           {acc.status === 'active' ? (
             <button
               type="button"

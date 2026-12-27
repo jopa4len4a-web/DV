@@ -182,6 +182,7 @@ export const api = {
     req<TgAccount>(`/api/accounts/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   activateAccount: (id: number) => req(`/api/accounts/${id}/activate`, { method: 'POST' }),
   pauseAccount: (id: number) => req(`/api/accounts/${id}/pause`, { method: 'POST' }),
+  deleteAccount: (id: number) => req(`/api/accounts/${id}`, { method: 'DELETE' }),
   registerAccount: (id: number) => req(`/api/accounts/${id}/register`, { method: 'POST' }),
   accountDetail: (id: number) => req<AccountDetail>(`/api/accounts/${id}`),
   accountTelegram: (id: number) => req<TelegramProfile>(`/api/accounts/${id}/telegram`),
