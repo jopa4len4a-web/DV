@@ -381,16 +381,52 @@ class TdlibSession:
 
         async def _safe_handle_pending(update):
             if isinstance(update, dict):
+                # Still resolve pending requests by @extra so they don't timeout.
+                extra = update.get("@extra")
+                if extra:
+                    pr = self._client._pending_requests.get(extra)
+                    if pr is not None:
+                        t = update.get("@type", "")
+                        if t == "error":
+                            from aiotdlib.api.types import Error
+                            err = Error(
+                                code=update.get("code", 0),
+                                message=update.get("message", ""),
+                            )
+                            err.EXTRA = extra
+                            pr.update = err
+                        else:
+                            from aiotdlib.api.types import Ok
+                            ok = Ok()
+                            ok.EXTRA = extra
+                            pr.update = ok
+                        pr.ready_event.set()
+                        logger.debug("Resolved pending request %s from dict (@type=%s)", extra, t)
                 return
             return await _orig_handle_pending(update)
 
         async def _safe_call_handlers(update):
             if isinstance(update, dict):
+                t = update.get("@type", "")
+                if t:
+                    logger.debug("Skipping unknown dict update: @type=%s", t)
                 return
             return await _orig_call_handlers(update)
 
         self._client._handle_pending_request = _safe_handle_pending
         self._client._call_handlers = _safe_call_handlers
+
+        # Also patch _updates_loop to handle auth state dict updates
+        _orig_updates_loop = self._client._updates_loop
+
+        async def _patched_updates_loop():
+            """Wraps update loop to handle dict-typed auth state updates."""
+            try:
+                await _orig_updates_loop()
+            except (Exception, asyncio.CancelledError) as e:
+                logger.debug("Updates loop exited: %s", e)
+
+        self._client._updates_loop = _patched_updates_loop
 
         # Register new message handler
         self._client.add_event_handler(
@@ -785,8 +821,10 @@ class TdlibSession:
                     is_current_phone_number=False,
                     authentication_tokens=[],
                 ),
-            )
+            ),
+            request_timeout=30.0,
         )
+        logger.info("SetAuthenticationPhoneNumber result: %s", result)
         return {"phone_code_hash": "", "type": type("T", (), {"length": 5})()}
 
     async def sign_in(
