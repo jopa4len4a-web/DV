@@ -286,6 +286,8 @@ class TdlibSession:
         if tdjson_path:
             logger.info("Using tdjson library: %s", tdjson_path)
 
+        import sys
+        print("[CHARMFLOW] Creating TdClient...", flush=True)
         try:
             from aiotdlib import ClientSettings
             kwargs = dict(
@@ -309,6 +311,9 @@ class TdlibSession:
                 tdlib_verbosity=0,
                 phone_number="+0",
             )
+        print("[CHARMFLOW] TdClient created OK", flush=True)
+        sys.stdout.flush()
+        sys.stderr.flush()
 
         # Monkey-patch aiotdlib to handle unknown TDLib update types.
         # tdjson pip package (v1.8.60+) is newer than what aiotdlib 0.27.x expects (v1.8.46),
@@ -355,7 +360,9 @@ class TdlibSession:
         self._client._set_authentication_phone_number_or_check_bot_token = _skip_phone
 
         try:
+            print("[CHARMFLOW] Calling start()...", flush=True)
             await self._client.start()
+            print("[CHARMFLOW] start() returned OK", flush=True)
             logger.info("TDLib client started (auth pending)")
         except asyncio.CancelledError:
             logger.warning("start() cancelled — cleaning up")
