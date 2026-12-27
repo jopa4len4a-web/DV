@@ -214,7 +214,7 @@ class TdlibSession:
         self._client: TdClient | None = None
         self._connected = False
         self._me_id: int = 0
-        self._new_message_handlers: list[Callable] = []
+        self._new_message_handlers: list[tuple[Callable, set[int] | None]] = []
         self._handler_tasks: list[asyncio.Task] = []
 
     def is_connected(self) -> bool:
@@ -303,25 +303,62 @@ class TdlibSession:
                 database_encryption_key="charmflow",
                 files_directory=os.path.join(self.session_dir, "files"),
                 tdlib_verbosity=0,
-                phone="+0",
+                phone_number="+0",
             )
-        # Monkey-patch aiotdlib to skip unknown TDLib update types
-        # (tdjson package is newer than aiotdlib expects)
-        _orig_handle_pending = self._client._handle_pending_request
-        _orig_call_handlers = self._client._call_handlers
 
-        async def _safe_handle_pending(update):
-            if isinstance(update, dict):
-                return  # Skip unknown update types that weren't deserialized
-            return await _orig_handle_pending(update)
+        # Monkey-patch aiotdlib's _updates_loop to skip unknown TDLib update types.
+        # tdjson pip package (v1.8.60+) is newer than what aiotdlib 0.27.x expects (v1.8.46),
+        # so parse_tdlib_object() returns raw dicts for unknown @type values.
+        # Those dicts crash _handle_pending_request (.EXTRA) and _call_handlers (.ID).
+        # Patching the whole loop is the most robust approach — no dict ever reaches any handler.
+        _orig_updates_loop = self._client._updates_loop
 
-        async def _safe_call_handlers(update):
-            if isinstance(update, dict):
-                return  # Skip unknown update types
-            return await _orig_call_handlers(update)
+        async def _safe_updates_loop() -> None:
+            import pydantic
+            from aiotdlib.utils import parse_tdlib_object
+            from aiotdlib.api import UpdateAuthorizationState
 
-        self._client._handle_pending_request = _safe_handle_pending
-        self._client._call_handlers = _safe_call_handlers
+            c = self._client
+            async for packet in c.tdjson_client.receive():
+                if not bool(packet):
+                    continue
+
+                try:
+                    update = parse_tdlib_object(packet)
+                except pydantic.ValidationError as e:
+                    c.logger.error(f"Unable to parse incoming update: {packet}! {e}", exc_info=True)
+                    continue
+
+                # Skip unknown update types (raw dicts from newer TDLib)
+                if isinstance(update, dict):
+                    logger.debug("Skipping unknown TDLib update: %s", packet.get("@type", "?"))
+                    continue
+
+                if isinstance(update, UpdateAuthorizationState):
+                    try:
+                        await c._on_authorization_state_update(update.authorization_state)
+                    except asyncio.CancelledError:
+                        c.logger.info("Authorization process has been cancelled")
+                        raise
+                    except Exception as e:
+                        c.logger.error(
+                            f"Unable to handle authorization state update {update.model_dump_json()}! {e}",
+                            exc_info=True,
+                        )
+                        raise
+                    else:
+                        continue
+
+                try:
+                    await c._handle_pending_request(update)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    c.logger.error(f"Unable to handle pending request {update}! {e}", exc_info=True)
+
+                c._create_handler_task(c._handle_update(update))
+
+        self._client._updates_loop = _safe_updates_loop
 
         # Register new message handler
         self._client.add_event_handler(
@@ -329,15 +366,21 @@ class TdlibSession:
             update_type="updateNewMessage",
         )
 
-        await self._client.start()
+        try:
+            await self._client.start()
+        except Exception:
+            self._client = None
+            raise
         self._connected = True
 
         # Get our ID
         me = await self._client.get_me()
         self._me_id = me.id
 
-    async def _on_update_new_message(self, client: TdClient, update: td.UpdateNewMessage) -> None:
+    async def _on_update_new_message(self, client: TdClient, update: Any) -> None:
         """Route new messages to registered handlers."""
+        if isinstance(update, dict) or not hasattr(update, "message"):
+            return  # Safety: skip malformed updates
         msg = TdlibMessage(update.message, session=self)
         for handler_fn, from_users in self._new_message_handlers:
             if from_users is not None:
@@ -565,14 +608,15 @@ class TdlibSession:
 
     async def download_profile_photo(
         self,
-        user: _FakeMe,
+        user: _FakeMe | int,
         file: str,
     ) -> str | None:
-        """Download user's profile photo."""
+        """Download user's profile photo. user can be _FakeMe or int user_id."""
         if not self._client:
             return None
         try:
-            full = await self._client.get_user_full_info(user.id)
+            user_id = user if isinstance(user, int) else user.id
+            full = await self._client.get_user_full_info(user_id)
             photo = getattr(full, "photo", None) or getattr(full, "personal_photo", None)
             if not photo:
                 return None
