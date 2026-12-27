@@ -339,17 +339,22 @@ class TdlibSession:
         # Instead, manually init: start update loop + setup options/proxy.
         # Auth is driven externally by login_flow (send_code_request → sign_in).
         try:
+            logger.info("Step 1: preparing middlewares")
             self._client._middlewares_handlers = list(reversed(self._client._middlewares))
+            logger.info("Step 2: starting update loop")
             self._client._update_task = asyncio.create_task(self._client._updates_loop())
             self._client._running = True
-
+            logger.info("Step 3: setting log verbosity")
             await self._client.execute(
                 td.SetLogVerbosityLevel(new_verbosity_level=self._client.settings.tdlib_verbosity)
             )
+            logger.info("Step 4: setup proxy")
             await self._client._setup_proxy()
+            logger.info("Step 5: setup options")
             await self._client._setup_options()
             logger.info("TDLib client initialized (auth pending)")
-        except Exception:
+        except Exception as e:
+            logger.error("TDLib init failed at: %s", e, exc_info=True)
             self._client = None
             raise
         self._connected = True
