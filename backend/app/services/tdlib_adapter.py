@@ -280,6 +280,12 @@ class TdlibSession:
 
     async def _do_connect(self) -> None:
         """Internal connect — called under _tdlib_connect_lock."""
+        # Clear old TDLib database files — previous unclean shutdowns can
+        # corrupt the binlog/sqlite and cause C-level segfaults on next open.
+        import shutil
+        if os.path.isdir(self.session_dir):
+            logger.info("Clearing old TDLib session dir: %s", self.session_dir)
+            shutil.rmtree(self.session_dir, ignore_errors=True)
         os.makedirs(self.session_dir, exist_ok=True)
 
         tdjson_path = self._find_tdjson_library()
