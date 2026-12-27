@@ -305,6 +305,24 @@ class TdlibSession:
                 tdlib_verbosity=0,
                 phone="+0",
             )
+        # Monkey-patch aiotdlib to skip unknown TDLib update types
+        # (tdjson package is newer than aiotdlib expects)
+        _orig_handle_pending = self._client._handle_pending_request
+        _orig_call_handlers = self._client._call_handlers
+
+        async def _safe_handle_pending(update):
+            if isinstance(update, dict):
+                return  # Skip unknown update types that weren't deserialized
+            return await _orig_handle_pending(update)
+
+        async def _safe_call_handlers(update):
+            if isinstance(update, dict):
+                return  # Skip unknown update types
+            return await _orig_call_handlers(update)
+
+        self._client._handle_pending_request = _safe_handle_pending
+        self._client._call_handlers = _safe_call_handlers
+
         # Register new message handler
         self._client.add_event_handler(
             self._on_update_new_message,
