@@ -428,9 +428,11 @@ class TdlibSession:
             self._client = None
             raise
         finally:
-            # Restore original methods
-            self._client.authorize = _orig_authorize
-            self._client._set_authentication_phone_number_or_check_bot_token = _orig_set_phone
+            # Restore authorize but keep _skip_phone patched permanently!
+            # If we restore _set_phone, the update loop will send dummy "+0"
+            # in background → conflict with real send_code_request later.
+            if self._client:
+                self._client.authorize = _orig_authorize
         self._connected = True
 
     async def _on_update_new_message(self, client: TdClient, update: Any) -> None:
@@ -466,6 +468,9 @@ class TdlibSession:
                 logger.debug("TDLib stop error (suppressed)", exc_info=True)
             finally:
                 self._client = None
+            # TDLib td_receive() blocks in a thread with 2s timeout.
+            # Wait for it to finish before allowing a new client to call td_receive.
+            await asyncio.sleep(3)
 
     async def is_user_authorized(self) -> bool:
         if not self._client:
