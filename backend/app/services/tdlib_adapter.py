@@ -499,11 +499,10 @@ class TdlibSession:
             self._client = None
             raise
         finally:
-            # Restore authorize but keep _skip_phone patched permanently!
-            # If we restore _set_phone, the update loop will send dummy "+0"
-            # in background → conflict with real send_code_request later.
-            if self._client:
-                self._client.authorize = _orig_authorize
+            # Keep ALL patches permanent — do NOT restore authorize() or _set_phone.
+            # Restoring authorize() causes the update loop to re-call the original,
+            # which blocks on _authorized_event.wait() (never set) → client stops.
+            pass
         self._connected = True
 
     async def _on_update_new_message(self, client: TdClient, update: Any) -> None:
