@@ -329,17 +329,6 @@ class TdlibSession:
         self._client._handle_pending_request = _safe_handle_pending
         self._client._call_handlers = _safe_call_handlers
 
-        # Patch _cleanup to handle CancelledError from update task
-        _orig_cleanup = self._client._cleanup
-
-        async def _safe_cleanup():
-            try:
-                await _orig_cleanup()
-            except asyncio.CancelledError:
-                pass
-
-        self._client._cleanup = _safe_cleanup
-
         # Register new message handler
         self._client.add_event_handler(
             self._on_update_new_message,
@@ -348,6 +337,10 @@ class TdlibSession:
 
         try:
             await self._client.start()
+        except asyncio.CancelledError:
+            logger.warning("TDLib client start cancelled")
+            self._client = None
+            return
         except Exception:
             self._client = None
             raise
