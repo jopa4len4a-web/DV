@@ -228,25 +228,40 @@ class TdlibSession:
 
         if platform.system() == "Windows":
             # Look in pip-installed tdjson package first
-            import site
-            for sp in site.getsitepackages() + [site.getusersitepackages()]:
-                pattern = os.path.join(sp, "tdjson.libs", "tdjson-*.dll")
-                found = glob.glob(pattern)
-                if found:
-                    return found[0]
-            # Also check in venv
+            search_dirs: list[str] = []
+            try:
+                import site
+                search_dirs.extend(site.getsitepackages())
+                search_dirs.append(site.getusersitepackages())
+            except Exception:
+                pass
             venv = os.environ.get("VIRTUAL_ENV")
             if venv:
-                pattern = os.path.join(venv, "Lib", "site-packages", "tdjson.libs", "tdjson-*.dll")
+                search_dirs.append(os.path.join(venv, "Lib", "site-packages"))
+
+            for sp in search_dirs:
+                libs_dir = os.path.join(sp, "tdjson.libs")
+                pattern = os.path.join(libs_dir, "tdjson-*.dll")
                 found = glob.glob(pattern)
                 if found:
+                    # Add tdjson.libs to DLL search path so dependencies
+                    # (libcrypto, libssl, msvc runtime) are found
+                    try:
+                        os.add_dll_directory(libs_dir)
+                    except (OSError, AttributeError):
+                        # Fallback: add to PATH
+                        os.environ["PATH"] = libs_dir + ";" + os.environ.get("PATH", "")
+                    logger.info("Added DLL search dir: %s", libs_dir)
                     return found[0]
             # Check next to aiotdlib
-            import aiotdlib
-            aio_dir = os.path.dirname(aiotdlib.__file__)
-            dll_path = os.path.join(aio_dir, "tdjson.dll")
-            if os.path.isfile(dll_path):
-                return dll_path
+            try:
+                import aiotdlib as _aio
+                aio_dir = os.path.dirname(_aio.__file__)
+                dll_path = os.path.join(aio_dir, "tdjson.dll")
+                if os.path.isfile(dll_path):
+                    return dll_path
+            except ImportError:
+                pass
         else:
             # Linux/Mac — look for system-installed libtdjson
             for path in ["/usr/local/lib/libtdjson.so", "/usr/lib/libtdjson.so"]:
