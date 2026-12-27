@@ -216,13 +216,51 @@ class TdlibSession:
     def is_connected(self) -> bool:
         return self._connected and self._client is not None
 
+    @staticmethod
+    def _find_tdjson_library() -> str | None:
+        """Find tdjson shared library on the system."""
+        import platform
+        import glob
+
+        if platform.system() == "Windows":
+            # Look in pip-installed tdjson package first
+            import site
+            for sp in site.getsitepackages() + [site.getusersitepackages()]:
+                pattern = os.path.join(sp, "tdjson.libs", "tdjson-*.dll")
+                found = glob.glob(pattern)
+                if found:
+                    return found[0]
+            # Also check in venv
+            venv = os.environ.get("VIRTUAL_ENV")
+            if venv:
+                pattern = os.path.join(venv, "Lib", "site-packages", "tdjson.libs", "tdjson-*.dll")
+                found = glob.glob(pattern)
+                if found:
+                    return found[0]
+            # Check next to aiotdlib
+            import aiotdlib
+            aio_dir = os.path.dirname(aiotdlib.__file__)
+            dll_path = os.path.join(aio_dir, "tdjson.dll")
+            if os.path.isfile(dll_path):
+                return dll_path
+        else:
+            # Linux/Mac — look for system-installed libtdjson
+            for path in ["/usr/local/lib/libtdjson.so", "/usr/lib/libtdjson.so"]:
+                if os.path.isfile(path):
+                    return path
+        return None
+
     async def connect(self) -> None:
         """Start TDLib client and wait for authorization."""
         os.makedirs(self.session_dir, exist_ok=True)
 
+        tdjson_path = self._find_tdjson_library()
+        if tdjson_path:
+            logger.info("Using tdjson library: %s", tdjson_path)
+
         try:
             from aiotdlib import ClientSettings
-            settings = ClientSettings(
+            kwargs = dict(
                 api_id=self.api_id,
                 api_hash=str(self.api_hash),
                 database_encryption_key="charmflow",
@@ -230,6 +268,9 @@ class TdlibSession:
                 tdlib_verbosity=0,
                 phone_number="+0",
             )
+            if tdjson_path:
+                kwargs["library_path"] = tdjson_path
+            settings = ClientSettings(**kwargs)
             self._client = TdClient(settings=settings)
         except ImportError:
             self._client = TdClient(
