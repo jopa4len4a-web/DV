@@ -155,11 +155,27 @@ export default function AccountsPage() {
                       )}
                     </td>
                     <td>
-                      <div className="text-[12.5px]">{templateCaption(templates, a.template_id)}</div>
-                      {a.daivinchik_registered && (
-                        <div className="mt-1.5">
-                          <Badge tone="ok">зарегистрирован</Badge>
-                        </div>
+                      {a.template_id ? (
+                        <>
+                          <div className="text-[12.5px]">{templateCaption(templates, a.template_id)}</div>
+                          {a.daivinchik_registered && (
+                            <div className="mt-1.5">
+                              <Badge tone="ok">зарегистрирован</Badge>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cf-btn-ghost cf-btn-sm text-accent"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelected(a);
+                          }}
+                        >
+                          <IconPlus size={10} />
+                          Выбрать анкету
+                        </button>
                       )}
                     </td>
                     <td>

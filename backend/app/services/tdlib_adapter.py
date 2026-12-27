@@ -285,10 +285,16 @@ class TdlibSession:
             await self._do_connect()
 
     async def _do_connect(self) -> None:
-        """Internal connect — called under _tdlib_connect_lock."""
-        # Clear old TDLib database files — previous unclean shutdowns can
-        # corrupt the binlog/sqlite and cause C-level segfaults on next open.
+        """Internal connect — called under _tdlib_connect_lock.
+
+        Bypasses aiotdlib's Client.start() entirely to avoid its broken
+        lifecycle management (authorize() blocks, stop() called unexpectedly,
+        interactive auth methods crash in headless mode).  We manage the
+        update loop, auth state machine, and TDLib parameters ourselves.
+        """
         import shutil
+
+        # 1. Clear old TDLib session dir
         if os.path.isdir(self.session_dir):
             logger.info("Clearing old TDLib session dir: %s", self.session_dir)
             shutil.rmtree(self.session_dir, ignore_errors=True)
@@ -298,14 +304,9 @@ class TdlibSession:
         if tdjson_path:
             logger.info("Using tdjson library: %s", tdjson_path)
 
-        # CRITICAL FIX: aiotdlib 0.27.x has WRONG ctypes binding for
-        # td_set_log_message_callback.  TDLib 1.8.x signature is:
-        #   void td_set_log_message_callback(int max_verbosity_level, callback)
-        # but aiotdlib binds it as (callback) — ONE arg.  Result: callback
-        # pointer is interpreted as the int arg, actual callback slot = stack
-        # garbage → TDLib background thread calls garbage address → crash.
-        # We replace CoreTDJson.__init__ entirely to fix the binding BEFORE
-        # the first call.
+        # 2. Fix CoreTDJson.__init__ — aiotdlib 0.27.x binds
+        #    td_set_log_message_callback with WRONG 1-arg signature.
+        #    TDLib 1.8.x expects (int max_verbosity_level, callback).
         import aiotdlib.tdjson as _tj
         from ctypes import CDLL, c_int, c_char_p, c_double
         import pathlib as _pl
@@ -340,19 +341,18 @@ class TdlibSession:
                 self_core._td_execute.restype = c_char_p
                 self_core._td_execute.argtypes = [c_char_p]
 
-                # FIX: correct 2-arg signature for TDLib >= 1.8.0
                 self_core._td_set_log_message_callback = self_core._tdjson.td_set_log_message_callback
                 self_core._td_set_log_message_callback.restype = None
                 self_core._td_set_log_message_callback.argtypes = [c_int, _tj.LogMessageCallback]
 
                 cb = _tj.LogMessageCallback(self_core._CoreTDJson__log_message_callback)
-                self_core._kept_callback = cb  # prevent GC
-                # max_verbosity_level=1024 → receive all log levels via callback
+                self_core._kept_callback = cb
                 self_core._td_set_log_message_callback(1024, cb)
 
             _tj.CoreTDJson.__init__ = _patched_core_init
             _tj.CoreTDJson._callback_fix_applied = True
 
+        # 3. Create TdClient instance
         try:
             from aiotdlib import ClientSettings
             kwargs = dict(
@@ -378,170 +378,201 @@ class TdlibSession:
             )
         logger.info("TdClient created OK")
 
-        # Monkey-patch aiotdlib to handle unknown TDLib update types.
-        # tdjson pip package (v1.8.60+) is newer than what aiotdlib 0.27.x expects (v1.8.46),
-        # so parse_tdlib_object() returns raw dicts for unknown @type values.
-        # Those dicts crash _handle_pending_request (.EXTRA) and _call_handlers (.ID).
-        _orig_handle_pending = self._client._handle_pending_request
-        _orig_call_handlers = self._client._call_handlers
-
-        async def _safe_handle_pending(update):
-            if isinstance(update, dict):
-                # Still resolve pending requests by @extra so they don't timeout.
-                extra = update.get("@extra")
-                if extra:
-                    pr = self._client._pending_requests.get(extra)
-                    if pr is not None:
-                        t = update.get("@type", "")
-                        if t == "error":
-                            from aiotdlib.api.types import Error
-                            err = Error(
-                                code=update.get("code", 0),
-                                message=update.get("message", ""),
-                            )
-                            err.EXTRA = extra
-                            pr.update = err
-                        else:
-                            from aiotdlib.api.types import Ok
-                            ok = Ok()
-                            ok.EXTRA = extra
-                            pr.update = ok
-                        pr.ready_event.set()
-                        logger.debug("Resolved pending request %s from dict (@type=%s)", extra, t)
-                return
-            return await _orig_handle_pending(update)
-
-        async def _safe_call_handlers(update):
-            if isinstance(update, dict):
-                t = update.get("@type", "")
-                if t:
-                    logger.debug("Skipping unknown dict update: @type=%s", t)
-                return
-            return await _orig_call_handlers(update)
-
-        self._client._handle_pending_request = _safe_handle_pending
-        self._client._call_handlers = _safe_call_handlers
-
-        # Also patch _updates_loop to handle auth state dict updates
-        _orig_updates_loop = self._client._updates_loop
-
-        async def _patched_updates_loop():
-            """Wraps update loop to handle dict-typed auth state updates."""
-            logger.info("Update loop STARTED")
-            try:
-                await _orig_updates_loop()
-            except asyncio.CancelledError:
-                logger.info("Update loop cancelled (normal shutdown)")
-            except Exception as e:
-                logger.error("Update loop CRASHED: %s", e, exc_info=True)
-            else:
-                logger.warning("Update loop exited NORMALLY (no more packets?)")
-
-        self._client._updates_loop = _patched_updates_loop
-
-        # Patch stop() to log who called it
-        _orig_stop = self._client.stop
-
-        async def _traced_stop():
-            import traceback
-            logger.warning("stop() called — stack:\n%s", "".join(traceback.format_stack()))
-            return await _orig_stop()
-
-        self._client.stop = _traced_stop
-
-        # Patch _on_authorization_state_update to log state transitions
-        _orig_on_auth = self._client._on_authorization_state_update
-
-        async def _traced_on_auth(authorization_state):
-            state_id = getattr(authorization_state, 'ID', None) or str(type(authorization_state))
-            logger.info("Auth state update → %s", state_id)
-            return await _orig_on_auth(authorization_state)
-
-        self._client._on_authorization_state_update = _traced_on_auth
-
-        # Register new message handler
+        # 4. Register new-message handler
         self._client.add_event_handler(
             self._on_update_new_message,
             update_type="updateNewMessage",
         )
 
-        # Monkey-patch authorize() so start() doesn't block waiting for full auth.
-        # Auth is driven externally by login_flow (send_code_request → sign_in).
-        _orig_authorize = self._client.authorize
-        _orig_set_phone = self._client._set_authentication_phone_number_or_check_bot_token
+        # 5. Build our own update loop — replaces aiotdlib's _updates_loop
+        #    entirely.  Handles dict-typed packets (TDLib 1.8.60 types unknown
+        #    to aiotdlib 0.27.x), auth state machine, pending requests, and
+        #    event-handler dispatch — all without calling any aiotdlib method
+        #    that could block or call ainput().
 
-        async def _authorize_no_wait():
-            """Send GetAuthorizationState but don't wait for completion."""
-            logger.info("authorize() patched — not waiting for auth event")
-            from aiotdlib.api import GetAuthorizationState
-            await self._client.send(GetAuthorizationState())
+        _self = self  # capture for closures
 
-        async def _skip_phone():
-            """Skip sending dummy phone — real phone comes via send_code_request."""
-            logger.info("Skipping auto phone send — waiting for login_flow")
+        async def _safe_handle_auth_state_dict(auth: dict) -> None:
+            """Process an auth state that arrived as a raw dict."""
+            at = auth.get("@type", "")
+            logger.info("Auth state → %s", at)
+            if "WaitTdlibParameters" in at:
+                try:
+                    await _self._client._set_tdlib_parameters()
+                except Exception as e:
+                    logger.error("_set_tdlib_parameters failed: %s", e, exc_info=True)
+            elif "WaitPhoneNumber" in at:
+                _self._auth_state = "wait_phone"
+            elif "WaitCode" in at:
+                _self._auth_state = "wait_code"
+            elif "WaitPassword" in at:
+                _self._auth_state = "wait_password"
+            elif "WaitRegistration" in at:
+                _self._auth_state = "wait_registration"
+            elif "Ready" in at:
+                _self._auth_state = "ready"
+                try:
+                    _self._client._authorized_event.set()
+                except Exception:
+                    pass
+            elif "Closing" in at:
+                _self._auth_state = "closing"
+            elif "Closed" in at:
+                _self._auth_state = "closed"
 
-        self._client.authorize = _authorize_no_wait
-        self._client._set_authentication_phone_number_or_check_bot_token = _skip_phone
+        async def _safe_handle_auth_state_typed(auth_state) -> None:
+            """Process an auth state that arrived as a typed aiotdlib object."""
+            state_id = getattr(auth_state, 'ID', '') or type(auth_state).__name__
+            logger.info("Auth state → %s", state_id)
+            if 'WaitTdlibParameters' in state_id:
+                try:
+                    await _self._client._set_tdlib_parameters()
+                except Exception as e:
+                    logger.error("_set_tdlib_parameters failed: %s", e, exc_info=True)
+            elif 'WaitPhoneNumber' in state_id:
+                _self._auth_state = "wait_phone"
+            elif 'WaitCode' in state_id:
+                _self._auth_state = "wait_code"
+            elif 'WaitPassword' in state_id:
+                _self._auth_state = "wait_password"
+            elif 'WaitRegistration' in state_id:
+                _self._auth_state = "wait_registration"
+            elif 'Ready' in state_id:
+                _self._auth_state = "ready"
+                try:
+                    _self._client._authorized_event.set()
+                except Exception:
+                    pass
+            elif 'Closing' in state_id:
+                _self._auth_state = "closing"
+            elif 'Closed' in state_id:
+                _self._auth_state = "closed"
 
-        # Patch ALL interactive auth methods that call ainput() — they would
-        # block/crash in a headless uvicorn process (no stdin).
-        # Auth is driven externally by login_flow (send_code_request → sign_in).
-        async def _skip_check_code():
-            self._auth_state = "wait_code"
-            logger.info("Auth state → wait_code (skipping interactive input)")
+        def _resolve_pending_dict(packet: dict) -> None:
+            """Resolve a pending request from a dict-typed TDLib response."""
+            extra = packet.get("@extra")
+            if not extra:
+                return
+            # aiotdlib stores pending requests by request_id from EXTRA dict
+            if isinstance(extra, dict):
+                request_id = extra.get("request_id")
+            else:
+                request_id = extra
+            if request_id is None:
+                return
+            pr = _self._client._pending_requests.pop(request_id, None)
+            if pr is None:
+                return
+            t = packet.get("@type", "")
+            if t == "error":
+                from aiotdlib.api.types import Error
+                err = Error(code=packet.get("code", 0),
+                            message=packet.get("message", ""))
+                err.EXTRA = extra
+                pr.set_update(err)
+            else:
+                from aiotdlib.api.types import Ok
+                ok = Ok()
+                ok.EXTRA = extra
+                pr.set_update(ok)
 
-        async def _skip_check_password():
-            self._auth_state = "wait_password"
-            logger.info("Auth state → wait_password (skipping interactive input)")
+        async def _robust_updates_loop():
+            """Our own update loop — no aiotdlib lifecycle surprises."""
+            logger.info("Update loop started")
+            try:
+                async for packet in _self._client.tdjson_client.receive():
+                    if packet is None:
+                        continue
 
-        async def _skip_register():
-            self._auth_state = "wait_registration"
-            logger.info("Auth state → wait_registration (skipping interactive input)")
+                    # --- Dict-typed packet (TDLib type unknown to aiotdlib) ---
+                    if isinstance(packet, dict):
+                        _resolve_pending_dict(packet)
+                        t = packet.get("@type", "")
+                        if t == "updateAuthorizationState":
+                            auth = packet.get("authorization_state", {})
+                            await _safe_handle_auth_state_dict(auth)
+                        elif t:
+                            logger.debug("Dict update: @type=%s", t)
+                        continue
 
-        async def _skip_email():
-            self._auth_state = "wait_email"
-            logger.info("Auth state → wait_email (skipping interactive input)")
-
-        async def _skip_email_code():
-            self._auth_state = "wait_email_code"
-            logger.info("Auth state → wait_email_code (skipping interactive input)")
-
-        self._client._check_authentication_code = _skip_check_code
-        self._client._check_authentication_password = _skip_check_password
-        self._client._register_user = _skip_register
-        self._client._set_authentication_email_address = _skip_email
-        self._client._check_authentication_email_code = _skip_email_code
-
-        try:
-            await self._client.start()
-            logger.info("TDLib client started (auth pending)")
-            # Monitor update task for unexpected exits
-            if self._client._update_task:
-                def _on_update_done(task):
+                    # --- Typed packet ----------------------------------------
+                    # Resolve pending requests (for Client.request() to work)
                     try:
-                        exc = task.exception()
-                        logger.error("Update task FINISHED with exception: %s", exc)
-                    except asyncio.CancelledError:
-                        logger.info("Update task was cancelled")
-                    except asyncio.InvalidStateError:
-                        pass
+                        await _self._client._handle_pending_request(packet)
+                    except Exception:
+                        logger.debug("Pending-request error", exc_info=True)
+
+                    # Auth state updates
+                    if isinstance(packet, td.UpdateAuthorizationState):
+                        try:
+                            await _safe_handle_auth_state_typed(
+                                packet.authorization_state,
+                            )
+                        except Exception as e:
+                            logger.error("Auth handler error: %s", e,
+                                         exc_info=True)
                     else:
-                        if exc is None:
-                            logger.warning("Update task FINISHED without exception (loop ended)")
-                self._client._update_task.add_done_callback(_on_update_done)
-        except asyncio.CancelledError:
-            logger.warning("start() cancelled — cleaning up")
-            self._client = None
-            raise
+                        # Regular event handlers
+                        try:
+                            await _self._client._call_handlers(packet)
+                        except Exception:
+                            logger.debug("Handler error", exc_info=True)
+
+            except (asyncio.CancelledError, KeyboardInterrupt):
+                logger.info("Update loop cancelled (normal shutdown)")
+                return
+            except Exception as e:
+                logger.error("Update loop error: %s — restarting", e, exc_info=True)
+                await asyncio.sleep(0.2)
+                _self._client._update_task = asyncio.create_task(_robust_updates_loop())
+
+        # 6. Manual lifecycle — bypass start() entirely.
+        #    start() does: create _update_task → _running=True → setup →
+        #    authorize() → _authorized_event.wait() (BLOCKS).
+        #    We skip authorize() and drive auth externally via login_flow.
+        self._client._running = True
+        self._client._update_task = asyncio.create_task(_robust_updates_loop())
+
+        # Set log verbosity
+        try:
+            from aiotdlib.api import SetLogVerbosityLevel
+            await self._client.request(SetLogVerbosityLevel(new_verbosity_level=0))
         except Exception as e:
-            logger.error("TDLib start() failed: %s", e, exc_info=True)
-            self._client = None
-            raise
-        finally:
-            # Keep ALL patches permanent — do NOT restore authorize() or _set_phone.
-            # Restoring authorize() causes the update loop to re-call the original,
-            # which blocks on _authorized_event.wait() (never set) → client stops.
-            pass
+            logger.debug("SetLogVerbosityLevel: %s", e)
+
+        # Setup proxy (sends DisableProxy if none configured)
+        try:
+            await self._client._setup_proxy()
+        except Exception as e:
+            logger.debug("setup_proxy: %s", e)
+
+        # Setup options (sends SetOption for each configured option)
+        try:
+            await self._client._setup_options()
+        except Exception as e:
+            logger.debug("setup_options: %s", e)
+
+        # Kick off the auth flow — TDLib responds with
+        # updateAuthorizationState which our loop processes.
+        from aiotdlib.api import GetAuthorizationState
+        await self._client.send(GetAuthorizationState())
+
+        logger.info("TDLib client initialized — waiting for auth flow")
+
+        # Wait until auth reaches waitPhoneNumber (or further)
+        for _ in range(100):   # 10 s max
+            await asyncio.sleep(0.1)
+            if self._auth_state in ("wait_phone", "ready"):
+                break
+
+        if self._auth_state == "ready":
+            logger.info("Account already authorized")
+        elif self._auth_state == "wait_phone":
+            logger.info("Waiting for phone number (login_flow)")
+        else:
+            logger.warning("Auth state after 10 s: %s (continuing anyway)",
+                           self._auth_state)
+
         self._connected = True
 
     async def _on_update_new_message(self, client: TdClient, update: Any) -> None:

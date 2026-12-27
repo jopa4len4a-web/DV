@@ -117,7 +117,9 @@ export function AccountSheet({
   const [creating, setCreating] = useState(false);
   const [tplForm, setTplForm] = useState(EMPTY_TPL);
   const [tgLoading, setTgLoading] = useState(true);
-  const [tab, setTab] = useState<'profile' | 'tpl' | 'ban' | 'activity'>('profile');
+  const [tab, setTab] = useState<'profile' | 'tpl' | 'ban' | 'activity'>(
+    seed.template_id ? 'profile' : 'tpl',
+  );
   const [asCustom, setAsCustom] = useState(false);
   const [asCfg, setAsCfg] = useState<AntiShadowCfg | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -195,8 +197,8 @@ export function AccountSheet({
   }, [load]);
 
   useEffect(() => {
-    setTab('profile');
-  }, [seed.id]);
+    setTab(seed.template_id ? 'profile' : 'tpl');
+  }, [seed.id, seed.template_id]);
 
   const run = async (
     key: string,
