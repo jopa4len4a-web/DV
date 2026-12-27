@@ -292,19 +292,20 @@ class TdlibSession:
         if tdjson_path:
             logger.info("Using tdjson library: %s", tdjson_path)
 
-        import sys
-        import signal
-        def _on_abort(signum, frame):
-            print(f"[CHARMFLOW] CAUGHT SIGNAL {signum} (SIGABRT)", flush=True)
-            import traceback
-            traceback.print_stack(frame)
-            sys.stdout.flush()
-            sys.stderr.flush()
-        try:
-            signal.signal(signal.SIGABRT, _on_abort)
-        except (OSError, ValueError):
-            pass
-        print("[CHARMFLOW] Creating TdClient...", flush=True)
+        # Fix: aiotdlib creates ctypes log callback as a temporary object —
+        # Python GC collects it, TDLib's background thread calls freed memory → crash.
+        # Monkey-patch CoreTDJson.__init__ to store the callback reference.
+        import aiotdlib.tdjson as _tj
+        if not getattr(_tj.CoreTDJson, '_callback_fix_applied', False):
+            _orig_core_init = _tj.CoreTDJson.__init__
+            def _patched_core_init(self_core, *a, **kw):
+                _orig_core_init(self_core, *a, **kw)
+                cb = _tj.LogMessageCallback(self_core._CoreTDJson__log_message_callback)
+                self_core._kept_callback = cb
+                self_core._td_set_log_message_callback(cb)
+            _tj.CoreTDJson.__init__ = _patched_core_init
+            _tj.CoreTDJson._callback_fix_applied = True
+
         try:
             from aiotdlib import ClientSettings
             kwargs = dict(
@@ -318,23 +319,7 @@ class TdlibSession:
             if tdjson_path:
                 kwargs["library_path"] = tdjson_path
             settings = ClientSettings(**kwargs)
-            print("[CHARMFLOW] ClientSettings created", flush=True)
-            # Fix: aiotdlib creates ctypes log callback as temporary — GC collects
-            # it and TDLib's background thread calls freed memory → crash.
-            # Monkey-patch CoreTDJson to store the callback reference.
-            import aiotdlib.tdjson as _tj
-            _orig_init = _tj.CoreTDJson.__init__
-            def _patched_init(self_core, *a, **kw):
-                _orig_init(self_core, *a, **kw)
-                # Re-create callback and store reference so GC won't collect it
-                cb = _tj.LogMessageCallback(self_core._CoreTDJson__log_message_callback)
-                self_core._kept_callback = cb
-                self_core._td_set_log_message_callback(cb)
-            _tj.CoreTDJson.__init__ = _patched_init
-
-            print("[CHARMFLOW] Creating TdClient...", flush=True)
             self._client = TdClient(settings=settings)
-            print("[CHARMFLOW] TdClient created OK", flush=True)
         except ImportError:
             self._client = TdClient(
                 api_id=self.api_id,
@@ -344,9 +329,7 @@ class TdlibSession:
                 tdlib_verbosity=0,
                 phone_number="+0",
             )
-        print("[CHARMFLOW] TdClient created OK", flush=True)
-        sys.stdout.flush()
-        sys.stderr.flush()
+        logger.info("TdClient created OK")
 
         # Monkey-patch aiotdlib to handle unknown TDLib update types.
         # tdjson pip package (v1.8.60+) is newer than what aiotdlib 0.27.x expects (v1.8.46),
@@ -393,9 +376,7 @@ class TdlibSession:
         self._client._set_authentication_phone_number_or_check_bot_token = _skip_phone
 
         try:
-            print("[CHARMFLOW] Calling start()...", flush=True)
             await self._client.start()
-            print("[CHARMFLOW] start() returned OK", flush=True)
             logger.info("TDLib client started (auth pending)")
         except asyncio.CancelledError:
             logger.warning("start() cancelled — cleaning up")
