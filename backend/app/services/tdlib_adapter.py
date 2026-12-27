@@ -220,14 +220,26 @@ class TdlibSession:
         """Start TDLib client and wait for authorization."""
         os.makedirs(self.session_dir, exist_ok=True)
 
-        self._client = TdClient(
-            api_id=self.api_id,
-            api_hash=str(self.api_hash),
-            database_encryption_key="charmflow",
-            files_directory=os.path.join(self.session_dir, "files"),
-            tdlib_verbosity=0,
-            phone="+0",  # placeholder, real auth is handled separately
-        )
+        try:
+            from aiotdlib import ClientSettings
+            settings = ClientSettings(
+                api_id=self.api_id,
+                api_hash=str(self.api_hash),
+                database_encryption_key="charmflow",
+                files_directory=os.path.join(self.session_dir, "files"),
+                tdlib_verbosity=0,
+                phone_number="+0",
+            )
+            self._client = TdClient(settings=settings)
+        except ImportError:
+            self._client = TdClient(
+                api_id=self.api_id,
+                api_hash=str(self.api_hash),
+                database_encryption_key="charmflow",
+                files_directory=os.path.join(self.session_dir, "files"),
+                tdlib_verbosity=0,
+                phone="+0",
+            )
         # Override database directory
         self._client._options = {
             **(self._client._options or {}),
