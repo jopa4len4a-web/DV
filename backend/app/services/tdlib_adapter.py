@@ -19,6 +19,10 @@ from aiotdlib.api import types as td
 
 logger = logging.getLogger(__name__)
 
+# Global lock: TDLib C library crashes when two clients call Receive
+# simultaneously. Serialize all connect() calls.
+_tdlib_connect_lock = asyncio.Lock()
+
 
 # ---------------------------------------------------------------------------
 # TdlibMessage — mimics telethon Message
@@ -252,6 +256,11 @@ class TdlibSession:
 
     async def connect(self) -> None:
         """Start TDLib client and wait for authorization."""
+        async with _tdlib_connect_lock:
+            await self._do_connect()
+
+    async def _do_connect(self) -> None:
+        """Internal connect — called under _tdlib_connect_lock."""
         os.makedirs(self.session_dir, exist_ok=True)
 
         tdjson_path = self._find_tdjson_library()
