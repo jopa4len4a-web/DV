@@ -1,6 +1,6 @@
-@echo on
+@echo off
 chcp 65001 >nul
-title CharmFlow Bot
+title CharmFlow — Запуск
 setlocal enabledelayedexpansion
 
 echo ============================================
@@ -49,9 +49,7 @@ if "!OLLAMA_FOUND!"=="0" (
     if not exist "%TEMP%\OllamaSetup.exe" (
         echo [ОШИБКА] Не удалось скачать.
         echo Скачайте вручную: https://ollama.com/download
-        echo.
-        echo Нажмите любую клавишу...
-        pause >nul
+        pause
         exit /b 1
     )
 
@@ -61,7 +59,6 @@ if "!OLLAMA_FOUND!"=="0" (
     pause >nul
     del "%TEMP%\OllamaSetup.exe" >nul 2>&1
 
-    :: Перечитываем PATH
     for /f "tokens=2*" %%a in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v Path 2^>nul') do set "SYSPATH=%%b"
     for /f "tokens=2*" %%a in ('reg query "HKCU\Environment" /v Path 2^>nul') do set "USRPATH=%%b"
     set "PATH=!SYSPATH!;!USRPATH!"
@@ -70,9 +67,7 @@ if "!OLLAMA_FOUND!"=="0" (
     if errorlevel 1 (
         echo [ОШИБКА] Ollama не найдена после установки.
         echo Перезапустите start.bat
-        echo.
-        echo Нажмите любую клавишу...
-        pause >nul
+        pause
         exit /b 1
     )
     echo [OK] Ollama установлена
@@ -113,15 +108,12 @@ if not exist ".env" (
         copy .env.example .env >nul
     ) else (
         echo [ОШИБКА] Нет .env.example
-        echo.
-        echo Нажмите любую клавишу...
-        pause >nul
+        pause
         exit /b 1
     )
     set "NEED_SETUP=1"
 )
 
-:: Проверяем заполнены ли ключевые поля
 if "!NEED_SETUP!"=="0" (
     for /f "usebackq tokens=1,2 delims==" %%a in (".env") do (
         if "%%a"=="TELEGRAM_API_ID" if "%%b"=="" set "NEED_SETUP=1"
@@ -178,9 +170,16 @@ if not exist "backend\venv" (
     echo [*] Устанавливаю зависимости...
     call backend\venv\Scripts\pip install --upgrade pip -q 2>nul
     call backend\venv\Scripts\pip install -r backend\requirements.txt -q
+    call backend\venv\Scripts\pip install pystray Pillow -q
     echo [OK] Зависимости установлены
 ) else (
     echo [OK] Виртуальное окружение готово
+    :: Доставляем pystray если не стоит
+    backend\venv\Scripts\python -c "import pystray" >nul 2>&1
+    if errorlevel 1 (
+        echo [*] Доставляю pystray + Pillow...
+        call backend\venv\Scripts\pip install pystray Pillow -q
+    )
 )
 
 :: Копируем .env в backend
@@ -192,20 +191,16 @@ if not exist "uploads" mkdir uploads
 if not exist "data" mkdir data
 
 :: ═══════════════════════════════════════════
-::  5. ЗАПУСК
+::  5. ЗАПУСК В ТРЕЙ
 :: ═══════════════════════════════════════════
 echo.
-echo ============================================
-echo   Запускаю CharmFlow...
-echo   Управление: через Telegram-бота
-echo   Остановка: Ctrl+C
-echo ============================================
-echo.
+echo [OK] Запускаю CharmFlow в трей...
+echo     Иконка появится в области уведомлений.
+echo     Правый клик — меню (панель, перезапуск, выход).
 
-cd backend
-call venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+:: pythonw запускает без консольного окна
+start "" backend\venv\Scripts\pythonw.exe backend\tray_launcher.py
 
-echo.
-echo Бот остановлен.
-echo Нажмите любую клавишу...
-pause >nul
+:: Даём секунду чтобы процесс стартовал, потом закрываем это окно
+timeout /t 2 /nobreak >nul
+exit

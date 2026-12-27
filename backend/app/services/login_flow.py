@@ -66,7 +66,7 @@ class LoginFlow:
 
         stem = unique_session_stem(name)
         session_dir = resolve_session_dir(stem)
-        client = TdlibSession(api_id, api_hash, str(session_dir))
+        client = TdlibSession(str(session_dir), api_id, api_hash)
         try:
             await client.connect()
             if await client.is_user_authorized():
