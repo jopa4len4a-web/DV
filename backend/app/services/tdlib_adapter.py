@@ -19,6 +19,9 @@ from aiotdlib.api import types as td
 
 logger = logging.getLogger(__name__)
 
+# Suppress noisy "Object class not found" from aiotdlib for unknown TDLib types
+logging.getLogger("aiotdlib.utils").setLevel(logging.CRITICAL)
+
 # Global lock: TDLib C library crashes when two clients call Receive
 # simultaneously. Serialize all connect() calls.
 _tdlib_connect_lock = asyncio.Lock()
