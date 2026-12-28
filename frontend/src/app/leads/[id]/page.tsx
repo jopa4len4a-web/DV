@@ -1,5 +1,13 @@
-import { redirect } from 'next/navigation';
+'use client';
 
-export default function LeadRedirect({ params }: { params: { id: string } }) {
-  redirect(`/leads?id=${params.id}`);
+import { useRouter, useParams } from 'next/navigation';
+import { useEffect } from 'react';
+
+export default function LeadRedirect() {
+  const router = useRouter();
+  const params = useParams();
+  useEffect(() => {
+    router.replace(`/leads?id=${params.id}`);
+  }, [router, params.id]);
+  return null;
 }
