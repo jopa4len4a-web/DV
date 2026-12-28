@@ -498,6 +498,18 @@ export function AccountSheet({
 
           {tab === 'profile' && (
           <>
+          {!acc.template_id && (
+            <Notice tone="warn">
+              Анкета не выбрана —{' '}
+              <button
+                type="button"
+                className="underline font-medium"
+                onClick={() => setTab('tpl')}
+              >
+                выбрать анкету
+              </button>
+            </Notice>
+          )}
           <section>
             <div className="flex gap-4">
               <input

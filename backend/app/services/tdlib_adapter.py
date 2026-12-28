@@ -914,11 +914,19 @@ class TdlibSession:
     async def set_online(self) -> None:
         """Set online status."""
         if not self._client:
-            return
-        await self._client.request(td_fn.SetOption(
-            name="online",
-            value=td.OptionValueBoolean(value=True),
-        ))
+            raise RuntimeError("TDLib client not connected")
+        if self._auth_state != "ready":
+            raise RuntimeError("Сессия не авторизована")
+        try:
+            await asyncio.wait_for(
+                self._client.request(td_fn.SetOption(
+                    name="online",
+                    value=td.OptionValueBoolean(value=True),
+                )),
+                timeout=5.0,
+            )
+        except asyncio.TimeoutError:
+            raise RuntimeError("TDLib не отвечает (timeout)")
 
     async def _resolve_chat_id(self, chat: int | str) -> int:
         """Resolve username or user_id to chat_id."""

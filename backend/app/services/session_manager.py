@@ -41,6 +41,19 @@ class SessionManager:
             self._clients[account.id] = client
             logger.info("Session connected: account %s", account.id)
             return client
+        except RuntimeError as e:
+            # Don't let reconnect failures destroy the session files
+            if "не авторизована" in str(e):
+                logger.warning(
+                    "Session for account %s not authorized — keeping files, "
+                    "removing from pool",
+                    account.id,
+                )
+            try:
+                await client.disconnect()
+            except Exception:
+                pass
+            raise
         except Exception:
             try:
                 await client.disconnect()

@@ -124,152 +124,192 @@ export default function AccountsPage() {
             }
           />
         ) : (
-          <div className="cf-scroll overflow-x-auto">
-            <table className="cf-table min-w-[820px]">
-              <thead>
-                <tr>
-                  <th>Аккаунт</th>
-                  <th>Анкета</th>
-                  <th>Статус</th>
-                  <th className="text-right">Лайки</th>
-                  <th className="w-32">Риск бана</th>
-                  <th className="text-right">Действия</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((a) => (
-                  <tr
-                    key={a.id}
-                    className="cursor-pointer"
-                    onClick={() => setSelected(a)}
-                  >
-                    <td>
-                      <div className="font-medium">{a.label}</div>
+          <>
+            {/* Mobile card list */}
+            <div className="grid gap-2 p-3 md:hidden">
+              {rows.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="w-full rounded-xl border border-border bg-bg p-3 text-left transition-colors hover:bg-bg-subtle active:bg-bg-subtle"
+                  onClick={() => setSelected(a)}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{a.label}</div>
                       <div className="cf-num text-[11px] text-fg-muted">
                         {a.phone ? `+${a.phone.replace(/^\+/, '')}` : 'без номера'}
                       </div>
-                      {a.last_error && (
-                        <div className="mt-1 max-w-sm truncate text-[11px] text-danger">
-                          {a.last_error}
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      {a.template_id ? (
-                        <>
-                          <div className="text-[12.5px]">{templateCaption(templates, a.template_id)}</div>
-                          {a.daivinchik_registered && (
-                            <div className="mt-1.5">
-                              <Badge tone="ok">зарегистрирован</Badge>
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="cf-btn-ghost cf-btn-sm text-accent"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelected(a);
-                          }}
-                        >
-                          <IconPlus size={10} />
-                          Выбрать анкету
-                        </button>
-                      )}
-                    </td>
-                    <td>
-                      <Badge tone={statusTone(a.status)}>{accountStatus(a.status)}</Badge>
-                    </td>
-                    <td className="cf-num text-right text-fg-secondary">
-                      {a.likes_sent_today}↑ {a.likes_received_today}↓ {a.mutual_today}♥
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <span className="cf-num w-8 shrink-0 text-[11.5px] text-fg-tertiary">
-                          {Math.round(a.shadow_score * 100)}%
-                        </span>
-                        <div className="flex-1">
-                          <Meter value={a.shadow_score * 100} tone={riskTone(a.shadow_score)} />
-                        </div>
-                      </div>
-                    </td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-end gap-1">
-                        {a.status === 'active' ? (
-                          <button
-                            type="button"
-                            disabled={busy === a.id}
-                            className="cf-btn-secondary cf-btn-sm"
-                            onClick={() =>
-                              act(a.id, () => api.pauseAccount(a.id), 'Аккаунт на паузе')
-                            }
-                          >
-                            {busy === a.id ? <Spinner size={10} /> : <IconPause size={10} />}
-                            Пауза
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busy === a.id}
-                            className="cf-btn-accent cf-btn-sm"
-                            onClick={() =>
-                              act(a.id, () => api.activateAccount(a.id), 'Аккаунт активирован')
-                            }
-                          >
-                            {busy === a.id ? <Spinner size={10} /> : <IconPlay size={10} />}
-                            Старт
-                          </button>
-                        )}
-                        {a.daivinchik_registered ? (
-                          <button
-                            type="button"
-                            disabled={busy === a.id}
-                            className="cf-btn-ghost cf-btn-sm"
-                            onClick={() =>
-                              act(
-                                a.id,
-                                async () => {
-                                  const r = await api.acceptLikes(a.id);
-                                  if (r.accepted === 0) toast.info('Входящих лайков нет');
-                                  else
-                                    toast.success(
-                                      `Принято ${r.accepted}` +
-                                        (r.mutual ? `, взаимных ${r.mutual}` : ''),
-                                    );
-                                },
-                                '',
-                              )
-                            }
-                          >
-                            <IconHeart size={11} />
-                            Принять все лайки
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busy === a.id || !a.template_id}
-                            className="cf-btn-ghost cf-btn-sm"
-                            title={
-                              a.template_id
-                                ? 'Заполнить анкету в Дайвинчике по шаблону'
-                                : 'Сначала выберите шаблон анкеты'
-                            }
-                            onClick={() =>
-                              act(a.id, () => api.registerAccount(a.id), 'Регистрация выполнена')
-                            }
-                          >
-                            <IconRobot size={11} />
-                            Регистрация
-                          </button>
-                        )}
-                      </div>
-                    </td>
+                    </div>
+                    <Badge tone={statusTone(a.status)}>{accountStatus(a.status)}</Badge>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-fg-secondary">
+                    <span>
+                      {a.template_id
+                        ? `📋 ${templateCaption(templates, a.template_id)}`
+                        : '⚠️ Анкета не выбрана'}
+                    </span>
+                    {a.daivinchik_registered && <Badge tone="ok">Дайвинчик</Badge>}
+                  </div>
+                  <div className="mt-2 flex items-center gap-3 text-[11px] text-fg-muted">
+                    <span>{a.likes_sent_today}↑ {a.likes_received_today}↓ {a.mutual_today}♥</span>
+                    <span>Риск: {Math.round(a.shadow_score * 100)}%</span>
+                  </div>
+                  {a.last_error && (
+                    <div className="mt-1.5 truncate text-[11px] text-danger">{a.last_error}</div>
+                  )}
+                </button>
+              ))}
+            </div>
+
+            {/* Desktop table */}
+            <div className="cf-scroll hidden overflow-x-auto md:block">
+              <table className="cf-table min-w-[820px]">
+                <thead>
+                  <tr>
+                    <th>Аккаунт</th>
+                    <th>Анкета</th>
+                    <th>Статус</th>
+                    <th className="text-right">Лайки</th>
+                    <th className="w-32">Риск бана</th>
+                    <th className="text-right">Действия</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((a) => (
+                    <tr
+                      key={a.id}
+                      className="cursor-pointer"
+                      onClick={() => setSelected(a)}
+                    >
+                      <td>
+                        <div className="font-medium">{a.label}</div>
+                        <div className="cf-num text-[11px] text-fg-muted">
+                          {a.phone ? `+${a.phone.replace(/^\+/, '')}` : 'без номера'}
+                        </div>
+                        {a.last_error && (
+                          <div className="mt-1 max-w-sm truncate text-[11px] text-danger">
+                            {a.last_error}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        {a.template_id ? (
+                          <>
+                            <div className="text-[12.5px]">{templateCaption(templates, a.template_id)}</div>
+                            {a.daivinchik_registered && (
+                              <div className="mt-1.5">
+                                <Badge tone="ok">зарегистрирован</Badge>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="cf-btn-ghost cf-btn-sm text-accent"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelected(a);
+                            }}
+                          >
+                            <IconPlus size={10} />
+                            Выбрать анкету
+                          </button>
+                        )}
+                      </td>
+                      <td>
+                        <Badge tone={statusTone(a.status)}>{accountStatus(a.status)}</Badge>
+                      </td>
+                      <td className="cf-num text-right text-fg-secondary">
+                        {a.likes_sent_today}↑ {a.likes_received_today}↓ {a.mutual_today}♥
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-2">
+                          <span className="cf-num w-8 shrink-0 text-[11.5px] text-fg-tertiary">
+                            {Math.round(a.shadow_score * 100)}%
+                          </span>
+                          <div className="flex-1">
+                            <Meter value={a.shadow_score * 100} tone={riskTone(a.shadow_score)} />
+                          </div>
+                        </div>
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-end gap-1">
+                          {a.status === 'active' ? (
+                            <button
+                              type="button"
+                              disabled={busy === a.id}
+                              className="cf-btn-secondary cf-btn-sm"
+                              onClick={() =>
+                                act(a.id, () => api.pauseAccount(a.id), 'Аккаунт на паузе')
+                              }
+                            >
+                              {busy === a.id ? <Spinner size={10} /> : <IconPause size={10} />}
+                              Пауза
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy === a.id}
+                              className="cf-btn-accent cf-btn-sm"
+                              onClick={() =>
+                                act(a.id, () => api.activateAccount(a.id), 'Аккаунт активирован')
+                              }
+                            >
+                              {busy === a.id ? <Spinner size={10} /> : <IconPlay size={10} />}
+                              Старт
+                            </button>
+                          )}
+                          {a.daivinchik_registered ? (
+                            <button
+                              type="button"
+                              disabled={busy === a.id}
+                              className="cf-btn-ghost cf-btn-sm"
+                              onClick={() =>
+                                act(
+                                  a.id,
+                                  async () => {
+                                    const r = await api.acceptLikes(a.id);
+                                    if (r.accepted === 0) toast.info('Входящих лайков нет');
+                                    else
+                                      toast.success(
+                                        `Принято ${r.accepted}` +
+                                          (r.mutual ? `, взаимных ${r.mutual}` : ''),
+                                      );
+                                  },
+                                  '',
+                                )
+                              }
+                            >
+                              <IconHeart size={11} />
+                              Принять все лайки
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy === a.id || !a.template_id}
+                              className="cf-btn-ghost cf-btn-sm"
+                              title={
+                                a.template_id
+                                  ? 'Заполнить анкету в Дайвинчике по шаблону'
+                                  : 'Сначала выберите шаблон анкеты'
+                              }
+                              onClick={() =>
+                                act(a.id, () => api.registerAccount(a.id), 'Регистрация выполнена')
+                              }
+                            >
+                              <IconRobot size={11} />
+                              Регистрация
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Panel>
 

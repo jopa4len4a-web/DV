@@ -595,8 +595,14 @@ class AutomationWorker:
         account = r.scalar_one_or_none()
         if not account:
             raise RuntimeError("Аккаунт не найден")
-        client = await session_manager.get(account)
-        await client.ping_online()
+        try:
+            client = await session_manager.get(account)
+            await client.ping_online()
+        except Exception as e:
+            err_msg = str(e)[:200]
+            logger.warning("ping_online failed for %s: %s", account_id, err_msg)
+            # Don't change account status on ping failure — just report
+            raise RuntimeError(f"Ping не удался: {err_msg}") from e
         stamp = datetime.utcnow().isoformat()
         account.meta = {**(account.meta or {}), "last_ping_at": stamp}
         from sqlalchemy.orm.attributes import flag_modified
