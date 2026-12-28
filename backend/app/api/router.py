@@ -144,7 +144,7 @@ async def auth_setup(request: Request, db: AsyncSession = Depends(get_db)):
     await db.commit()
     token = _make_token()
     resp = Response(content='{"ok":true}', media_type="application/json")
-    resp.set_cookie("cf_token", token, httponly=True, max_age=86400, samesite="lax")
+    resp.set_cookie("cf_token", token, httponly=True, max_age=86400, samesite="lax", path="/")
     return resp
 
 
@@ -159,7 +159,7 @@ async def auth_login(request: Request, db: AsyncSession = Depends(get_db)):
         raise HTTPException(401, "Неверный логин или пароль")
     token = _make_token()
     resp = Response(content='{"ok":true}', media_type="application/json")
-    resp.set_cookie("cf_token", token, httponly=True, max_age=86400, samesite="lax")
+    resp.set_cookie("cf_token", token, httponly=True, max_age=86400, samesite="lax", path="/")
     return resp
 
 
@@ -169,7 +169,7 @@ async def auth_logout(request: Request):
     if token and token in _tokens:
         del _tokens[token]
     resp = Response(content='{"ok":true}', media_type="application/json")
-    resp.delete_cookie("cf_token")
+    resp.delete_cookie("cf_token", path="/")
     return resp
 
 

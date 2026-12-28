@@ -5,6 +5,7 @@ const API = API_URL;
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`${API}${path}`, {
+    credentials: 'include',
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
@@ -209,7 +210,7 @@ export const api = {
     const fd = new FormData();
     fd.append('label', label);
     fd.append('file', file);
-    const r = await fetch(`${API}/api/accounts/import-session`, { method: 'POST', body: fd });
+    const r = await fetch(`${API}/api/accounts/import-session`, { method: 'POST', body: fd, credentials: 'include' });
     if (!r.ok) throw new Error(await r.text());
     return r.json() as Promise<TgAccount>;
   },
@@ -227,7 +228,7 @@ export const api = {
   setTelegramPhoto: async (id: number, file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    const r = await fetch(`${API}/api/accounts/${id}/telegram-photo`, { method: 'POST', body: fd });
+    const r = await fetch(`${API}/api/accounts/${id}/telegram-photo`, { method: 'POST', body: fd, credentials: 'include' });
     if (!r.ok) throw new Error(await r.text());
     return r.json() as Promise<{ ok: boolean; path: string }>;
   },
@@ -273,7 +274,7 @@ export const api = {
   uploadPhoto: async (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    const r = await fetch(`${API}/api/uploads/photo`, { method: 'POST', body: fd });
+    const r = await fetch(`${API}/api/uploads/photo`, { method: 'POST', body: fd, credentials: 'include' });
     if (!r.ok) throw new Error(await r.text());
     return r.json() as Promise<{ path: string }>;
   },
