@@ -128,16 +128,6 @@ app.include_router(auth_router)
 app.include_router(router)
 app.mount("/uploads", StaticFiles(directory=str(ROOT / "uploads")), name="uploads")
 
-# Serve Next.js static export from frontend/out at root
-frontend_out = ROOT.parent / "frontend" / "out"
-if frontend_out.is_dir():
-    app.mount("/", StaticFiles(directory=str(frontend_out), html=True), name="spa")
-else:
-    # Fallback to backend/static for legacy deployments
-    static_dir = ROOT / "static"
-    static_dir.mkdir(exist_ok=True)
-    app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="spa")
-
 
 @app.get("/health")
 async def health():
@@ -147,3 +137,13 @@ async def health():
         "telegram_configured": bool(settings.telegram_api_id),
         "panel": True,
     }
+
+
+# SPA catch-all MUST be last — it matches every path not handled above
+frontend_out = ROOT / "frontend" / "out"
+if frontend_out.is_dir():
+    app.mount("/", StaticFiles(directory=str(frontend_out), html=True), name="spa")
+else:
+    static_dir = ROOT / "static"
+    static_dir.mkdir(exist_ok=True)
+    app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="spa")

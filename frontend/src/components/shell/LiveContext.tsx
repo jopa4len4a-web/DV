@@ -45,9 +45,15 @@ type LiveState = {
 
 const Ctx = createContext<LiveState | null>(null);
 
-const WS_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000')
-  .replace(/^http/, 'ws')
-  .replace(/\/$/, '');
+const WS_URL = (() => {
+  const env = process.env.NEXT_PUBLIC_API_URL;
+  if (env) return env.replace(/^http/, 'ws').replace(/\/$/, '');
+  if (typeof window !== 'undefined') {
+    const p = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${p}//${window.location.host}`;
+  }
+  return 'ws://127.0.0.1:8000';
+})();
 
 const POLL_MS = 8000;
 const RECONNECT_MS = 5000;
