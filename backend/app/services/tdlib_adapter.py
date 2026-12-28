@@ -471,10 +471,18 @@ class TdlibSession:
                 err.EXTRA = extra
                 pr.set_update(err)
             else:
-                from aiotdlib.api.types import Ok
-                ok = Ok()
-                ok.EXTRA = extra
-                pr.set_update(ok)
+                # Try to parse as known aiotdlib type first
+                from aiotdlib.api import parse_tdlib_object
+                try:
+                    parsed = parse_tdlib_object(packet)
+                except Exception:
+                    parsed = packet
+                if isinstance(parsed, dict):
+                    # Unknown type — pass raw dict so callers can handle it
+                    pr.set_update(packet)
+                else:
+                    parsed.EXTRA = extra
+                    pr.set_update(parsed)
 
         async def _robust_updates_loop():
             """Our own update loop — no aiotdlib lifecycle surprises."""
@@ -968,6 +976,9 @@ class TdlibSession:
             if self._auth_state == "wait_password":
                 raise SessionPasswordNeeded("PASSWORD_REQUIRED")
         elif password:
+            if self._auth_state == "ready":
+                logger.info("Auth already ready — skipping password submission")
+                return
             await self._client.request(
                 td_fn.CheckAuthenticationPassword(password=password),
                 request_timeout=30.0,
