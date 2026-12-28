@@ -472,11 +472,22 @@ class TdlibSession:
                 pr.set_update(err)
             else:
                 # Try to parse as known aiotdlib type first
-                from aiotdlib.api import parse_tdlib_object
-                try:
-                    parsed = parse_tdlib_object(packet)
-                except Exception:
-                    parsed = packet
+                _parse_fn = None
+                for _mod in ("aiotdlib.utils", "aiotdlib.api"):
+                    try:
+                        import importlib
+                        _m = importlib.import_module(_mod)
+                        _parse_fn = getattr(_m, "parse_tdlib_object", None)
+                        if _parse_fn:
+                            break
+                    except Exception:
+                        pass
+                parsed = packet
+                if _parse_fn:
+                    try:
+                        parsed = _parse_fn(packet)
+                    except Exception:
+                        parsed = packet
                 if isinstance(parsed, dict):
                     # Unknown type — pass raw dict so callers can handle it
                     pr.set_update(packet)
