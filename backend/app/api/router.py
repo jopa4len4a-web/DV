@@ -482,9 +482,9 @@ async def delete_account(aid: int, db: AsyncSession = Depends(get_db)):
         await session_manager.release(aid)
     except Exception:
         pass
-    # delete related rows
-    for lead in a.leads:
-        await db.execute(delete_stmt(LeadMessage).where(LeadMessage.lead_id == lead.id))
+    # delete related rows (no lazy-load — use subquery for LeadMessage)
+    lead_ids = select(Lead.id).where(Lead.account_id == aid).scalar_subquery()
+    await db.execute(delete_stmt(LeadMessage).where(LeadMessage.lead_id.in_(lead_ids)))
     await db.execute(delete_stmt(Lead).where(Lead.account_id == aid))
     await db.execute(delete_stmt(SwipeLog).where(SwipeLog.account_id == aid))
     await db.delete(a)
